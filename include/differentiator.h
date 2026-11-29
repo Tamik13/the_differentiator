@@ -22,11 +22,14 @@ error_code_e create_diff_tree(bin_tree_s* bin_tree, node_s* node);
 node_s*      diff            (node_s*     node);
 error_code_e branch_simplify (bin_tree_s* bin_tree, node_s* node);
 double       node_solve      (bin_tree_s* bin_tree, node_s* node);
+double       solve_exp       (double num, double exp);
 
 error_code_e conv_consts   (bin_tree_s* bin_tree, node_s* node);
 error_code_e plus_simplify (bin_tree_s* bin_tree, node_s* node);
 error_code_e minus_simplify(bin_tree_s* bin_tree, node_s* node);
 error_code_e mul_simplify  (bin_tree_s* bin_tree, node_s* node);
+
+bool is_const(node_s* node);
 
 node_s* op_plus (node_s* first_node, node_s* second_node);
 node_s* op_minus(node_s* first_node, node_s* second_node);
@@ -34,6 +37,12 @@ node_s* op_mul  (node_s* first_node, node_s* second_node);
 node_s* op_div  (node_s* first_node, node_s* second_node);
 node_s* op_sin  (node_s* first_node, node_s* second_node);
 node_s* op_cos  (node_s* first_node, node_s* second_node);
+node_s* op_exp  (node_s* first_node, node_s* second_node);
+node_s* op_ln   (node_s* first_node, node_s* second_node);
+
+node_s* zero_node();
+node_s* one_node();
+node_s* m_one_node();
 
 node_s* diff_plus (node_s* node);
 node_s* diff_minus(node_s* node);
@@ -41,6 +50,8 @@ node_s* diff_mul  (node_s* node);
 node_s* diff_div  (node_s* node);
 node_s* diff_sin  (node_s* node);
 node_s* diff_cos  (node_s* node);
+node_s* diff_exp  (node_s* node);
+node_s* diff_ln   (node_s* node);
 
 error_code_e open_tex            ();
 void         tex_dump_node       (node_s* node);
@@ -57,6 +68,8 @@ void tex_dump_mul  (node_s* node);
 void tex_dump_div  (node_s* node);
 void tex_dump_cos  (node_s* node);
 void tex_dump_sin  (node_s* node);
+void tex_dump_exp  (node_s* node);
+void tex_dump_ln   (node_s* node);
 
 ssize_t op_hash_bin_psk(unsigned long hash);
 ssize_t count_nodes    (node_s*       node);

@@ -18,8 +18,10 @@ enum op_type_e {
     OP_PLUS  = 1,
     OP_MINUS = 2,
     OP_DIV   = 3,
-    OP_COS   = 4,
-    OP_SIN   = 5
+    OP_EXP   = 4,
+    OP_LN    = 5,
+    OP_COS   = 6,
+    OP_SIN   = 7
 };
 
 struct node_s {

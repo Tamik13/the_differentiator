@@ -397,6 +397,12 @@ char math_hash_to_char(unsigned long hash) {
     case OP_DIV:
         return '/';
 
+    case OP_EXP:
+        return '^';
+
+    case OP_LN:
+        return 'l';
+
     case OP_SIN:
         return 's';
 

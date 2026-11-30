@@ -11,31 +11,18 @@ error_code_e string_to_node_elem(const char*               string,   node_s* nod
 ssize_t      read_to_buffer     (const char*         const file,     char**  buffer);
 // TODO: op_tree_destroy
 
+error_code_e open_menu();
+ssize_t      read_answer();
+
+error_code_e diff_solve();
+
+void clean_buffer();
+
 int main() {
     SAFE_CALL( log_start(), )
     SAFE_CALL( open_tex(),  )
 
-
-    char* buffer        = NULL;
-    bin_tree_s bin_tree = {};
-    bin_tree_assign(&bin_tree);
-    SAFE_CALL( op_tree_init(&bin_tree, &buffer), );
-
-    bin_tree_s diff_tree = {};
-    SAFE_CALL( create_diff_tree(&diff_tree, bin_tree.root), )
-
-    bin_tree_dmp(&diff_tree);
-
-    tex_dump_new_formula(bin_tree.root);
-
-    SAFE_CALL( branch_simplify(&bin_tree, bin_tree.root), )
-
-    tex_dump_new_formula(bin_tree.root);
-    tex_dump_new_formula(diff_tree.root);
-
-    SAFE_CALL( branch_simplify(&diff_tree, diff_tree.root), )
-
-    tex_dump_new_formula(diff_tree.root);
+    SAFE_CALL( open_menu(), )
 
     log_end();
     close_tex();
@@ -173,5 +160,87 @@ error_code_e string_to_node_elem(const char* string, node_s* node) {
 }
 
 
+error_code_e open_menu() {
 
+    while (true) {
+        switch(read_answer()) {
+
+            case 0:
+                LOG_OK("open_menu successfully");
+                return SUCCESS;
+
+            case 1:
+                diff_solve();
+                break;
+
+            case -1:
+                LOG_ERROR("error in read_answer");
+                return INCORRECT_PARAM;
+
+            default:
+                printf("Такого режима нет\n");
+        }
+    }
+}
+
+ssize_t read_answer() {
+
+    printf( "0)Выйти\n"
+            "1)Дифференцировать формулу\n");
+
+    ssize_t answer = 0;
+
+    int cnt_read = scanf("%zd", &answer);
+    clean_buffer();
+
+    while (cnt_read < 1) {
+        printf("Введите число\n");
+        cnt_read = scanf("%zd", &answer);
+        clean_buffer();
+    }
+
+    return answer;
+}
+
+
+
+error_code_e diff_solve() {
+
+    char*      buffer = NULL;
+    bin_tree_s op_tree = {};
+
+    SAFE_CALL( op_tree_init(&op_tree, &buffer), )
+
+    tex_dump_text("Изначальная формула:");
+    tex_dump_new_formula(op_tree.root);
+
+    SAFE_CALL( branch_simplify(&op_tree, op_tree.root), ) // TODO op_tree_destroy
+
+    tex_dump_text("Упрощенная формула:");
+    tex_dump_new_formula(op_tree.root);
+
+    bin_tree_s diff_tree = {};
+    SAFE_CALL(create_diff_tree(&diff_tree, op_tree.root), );
+
+    tex_dump_text("Дифференцированная формула:");
+    tex_dump_new_formula(diff_tree.root);
+
+    SAFE_CALL( branch_simplify(&diff_tree, diff_tree.root), )
+
+    tex_dump_text("Упрощенная дифференцированная формула:");
+    tex_dump_new_formula(diff_tree.root);
+
+    return SUCCESS;
+}
+
+
+void clean_buffer() {
+    int ch = 0;
+
+    while ((ch = getchar()) != '\n' && ch != EOF) {
+        continue;
+    }
+
+    return;
+}
 

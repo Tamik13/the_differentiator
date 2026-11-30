@@ -54,6 +54,7 @@ node_s* diff_exp  (node_s* node);
 node_s* diff_ln   (node_s* node);
 
 error_code_e open_tex            ();
+void         tex_dump_text       (const char* const string);
 void         tex_dump_node       (node_s* node);
 void         tex_dump_new_formula(node_s* node);
 error_code_e close_tex           ();

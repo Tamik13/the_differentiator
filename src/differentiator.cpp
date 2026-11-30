@@ -260,7 +260,7 @@ error_code_e mul_simplify  (bin_tree_s* bin_tree, node_s* node) {
     if ((node->left->data  == 0 && node->left->type  == TYPE_CONST) ||
         (node->right->data == 0 && node->right->type == TYPE_CONST)) {
 
-        node->data = 0;$ANCHOR;
+        node->data = 0;
         node->type = TYPE_CONST;
         bin_tree_del_node(bin_tree, &node->left);
         bin_tree_del_node(bin_tree, &node->right);
@@ -496,6 +496,12 @@ error_code_e open_tex() {
     return SUCCESS;
 }
 
+
+void tex_dump_text(const char* const string) {
+
+    fprintf(GLOBAL_TEX_FILE, "%s\n", string);
+
+}
 
 
 void tex_dump_node(node_s* node) {

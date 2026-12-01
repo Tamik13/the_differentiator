@@ -944,6 +944,12 @@ node_s* tex_explain_op(node_s* node, node_s* diff_node) {
         return diff_node;
     }
 
+    bin_tree_s diff_tree  = {};
+    diff_tree.count_nodes = count_nodes(diff_node);
+    diff_tree.root        = diff_node;
+
+    branch_simplify(&diff_tree, diff_node);
+
     TEX_DUMP_TEXT("\\begin{dmath*}\n")
     TEX_DUMP_TEXT("\\frac{d}{dx}(")
     tex_dump_node(node);

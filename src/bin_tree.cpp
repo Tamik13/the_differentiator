@@ -202,6 +202,10 @@ error_code_e bin_tree_print_preorder(bin_tree_s* const bin_tree, char** buffer) 
 void bin_tree_dmp(bin_tree_s* const bin_tree) {
     assert(bin_tree != NULL);
 
+    #ifdef LOG_OFF
+        return;
+    #endif
+
     char* buffer;
     bin_tree_print_preorder(bin_tree, &buffer);
 

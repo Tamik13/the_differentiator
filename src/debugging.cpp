@@ -33,6 +33,10 @@ error_code_e log_start() {
 
 void _log(const char*  prefix, const char* file,    const char* function,
                 size_t line,   const char* message, const char* color, ...) {
+    #ifdef LOG_OFF
+        return;
+    #endif
+
     assert(message != NULL);
     const size_t MAX_TIME_SIZE = 100;
 

@@ -5,8 +5,8 @@
 #include <errno.h>
 
 
-#define DEBUG                                // Закомментируйте для отключения DEBUG режима
-
+// #define DEBUG                                // Закомментируйте для отключения DEBUG режима
+#define LOG_OFF
 
 #ifdef DEBUG
     #define ON_DBG(...) __VA_ARGS__

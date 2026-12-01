@@ -66,7 +66,7 @@ node_s* new_node(elem_type_e type, double value, node_s* left, node_s* right) {
     }
 
     init_node(node, type, value, left, right);
-
+    assert(node != NULL);
     return node;
 }
 
@@ -201,6 +201,8 @@ error_code_e conv_consts(bin_tree_s* bin_tree, node_s* node) {
 
         node->data  = new_data;
         node->type  = TYPE_CONST;
+        node->left  = NULL;
+        node->right = NULL;
 
         bin_tree_del_node(bin_tree, &node->left);
         bin_tree_del_node(bin_tree, &node->right);
@@ -221,23 +223,11 @@ error_code_e plus_simplify (bin_tree_s* bin_tree, node_s* node) {
 
     if (node->left->data == 0  && node->left->type == TYPE_CONST) {
 
-        node_s* left_son  = node->left;
-        node_s* right_son = node->right;
-
-        init_node(node, node->right->type, node->right->data, node->right->left, node->right->right);
-
-        bin_tree_del_node(bin_tree, &left_son);
-        bin_tree_del_node(bin_tree, &right_son);
+        change_to_right_son(bin_tree, node);
 
     } else if (node->right->data == 0 && node->right->type  == TYPE_CONST) {
 
-        node_s* left_son  = node->left;
-        node_s* right_son = node->right;
-
-        init_node(node, node->left->type, node->left->data, node->left->left, node->left->right);
-
-        bin_tree_del_node(bin_tree, &left_son);
-        bin_tree_del_node(bin_tree, &right_son);
+        change_to_left_son(bin_tree, node);
 
     }
 
@@ -256,23 +246,11 @@ error_code_e minus_simplify(bin_tree_s* bin_tree, node_s* node) {
 
     if (node->left->data == 0  && node->left->type == TYPE_CONST) {
 
-        node_s* left_son  = node->left;
-        node_s* right_son = node->right;
-
-        init_node(node, node->right->type, node->right->data, node->right->left, node->right->right);
-
-        bin_tree_del_node(bin_tree, &left_son);
-        bin_tree_del_node(bin_tree, &right_son);
+        change_to_right_son(bin_tree, node);
 
     } else if (node->right->data == 0 && node->right->type  == TYPE_CONST) {
 
-        node_s* left_son  = node->left;
-        node_s* right_son = node->right;
-
-        init_node(node, node->left->type, node->left->data, node->left->left, node->left->right);
-
-        bin_tree_del_node(bin_tree, &left_son);
-        bin_tree_del_node(bin_tree, &right_son);
+        change_to_left_son(bin_tree, node);
 
     }
 
@@ -292,32 +270,18 @@ error_code_e mul_simplify  (bin_tree_s* bin_tree, node_s* node) {
     if ((node->left->data  == 0 && node->left->type  == TYPE_CONST) ||
         (node->right->data == 0 && node->right->type == TYPE_CONST)) {
 
-        node->data = 0;
-        node->type = TYPE_CONST;
         bin_tree_del_node(bin_tree, &node->left);
         bin_tree_del_node(bin_tree, &node->right);
-        node->right = NULL;
-        node->left  = NULL;
+
+        init_node(node, TYPE_CONST, 0, NULL, NULL);
 
     } else if (node->left->data == 1 && node->left->type  == TYPE_CONST) {
 
-        node_s* left_son  = node->left;
-        node_s* right_son = node->right;
-
-        init_node(node, node->right->type, node->right->data, node->right->left, node->right->right);
-
-        bin_tree_del_node(bin_tree, &left_son);
-        bin_tree_del_node(bin_tree, &right_son);
+        change_to_right_son(bin_tree, node);
 
     } else if (node->right->data == 1 && node->right->type  == TYPE_CONST) {
 
-        node_s* left_son  = node->left;
-        node_s* right_son = node->right;
-
-        init_node(node, node->left->type, node->left->data, node->left->left, node->left->right);
-
-        bin_tree_del_node(bin_tree, &left_son);
-        bin_tree_del_node(bin_tree, &right_son);
+        change_to_left_son(bin_tree, node);
 
     }
 
@@ -334,35 +298,11 @@ error_code_e exp_simplify(bin_tree_s* bin_tree, node_s* node) {
         return SUCCESS;
     }
 
-    if (node->left->data == 1 && node->left->type  == TYPE_CONST) {
+    if (node->left->data  == 1 && node->left->type  == TYPE_CONST ||
+        node->right->data == 1 && node->right->type == TYPE_CONST ||
+        node->left->data  == 0 && node->left->type == TYPE_CONST) {
 
-        node_s* left_son  = node->left;
-        node_s* right_son = node->right;
-
-        init_node(node, TYPE_CONST, 1, NULL, NULL);
-
-        bin_tree_del_node(bin_tree, &left_son);
-        bin_tree_del_node(bin_tree, &right_son);
-
-    } else if (node->right->data == 1 && node->right->type == TYPE_CONST) {
-
-        node_s* left_son  = node->left;
-        node_s* right_son = node->right;
-
-        init_node(node, node->left->type, node->left->type, node->left->left, node->left->right);
-
-        bin_tree_del_node(bin_tree, &left_son);
-        bin_tree_del_node(bin_tree, &right_son);
-
-    } else if (node->left->data == 0 && node->left->type == TYPE_CONST) {
-
-        node_s* left_son  = node->left;
-        node_s* right_son = node->right;
-
-        init_node(node, TYPE_CONST, 0, NULL, NULL);
-
-        bin_tree_del_node(bin_tree, &left_son);
-        bin_tree_del_node(bin_tree, &right_son);
+        change_to_left_son(bin_tree, node);
 
     } else if (node->right->data == 0 && node->right->type == TYPE_CONST) {
 
@@ -371,7 +311,7 @@ error_code_e exp_simplify(bin_tree_s* bin_tree, node_s* node) {
 
         init_node(node, TYPE_CONST, 1, NULL, NULL);
 
-        bin_tree_del_node(bin_tree, &left_son);
+        bin_tree_del_node(bin_tree, &left_son); // TODO del branch
         bin_tree_del_node(bin_tree, &right_son);
 
     }
@@ -392,6 +332,38 @@ bool is_const(node_s* node) {
     } else {
         return is_const(node->left) && is_const(node->right);
     }
+}
+
+
+void change_to_left_son (bin_tree_s* bin_tree, node_s* node) {
+    assert(node != NULL);
+    assert(bin_tree != NULL);
+
+    node_s* left_son  = node->left;
+    node_s* right_son = node->right;
+
+    init_node(node, node->left->type, node->left->data, node->left->left, node->left->right);
+
+    bin_tree_del_node(bin_tree, &left_son);
+    bin_tree_del_node(bin_tree, &right_son);
+
+    return;
+}
+
+
+void change_to_right_son(bin_tree_s* bin_tree, node_s* node) {
+    assert(node != NULL);
+    assert(bin_tree != NULL);
+
+    node_s* left_son  = node->left;
+    node_s* right_son = node->right;
+
+    init_node(node, node->right->type, node->right->data, node->right->left, node->right->right);
+
+    bin_tree_del_node(bin_tree, &left_son);
+    bin_tree_del_node(bin_tree, &right_son);
+
+    return;
 }
 
 
@@ -477,12 +449,15 @@ node_s* diff(node_s* node) {
             return NULL;
     }
 
+    LOG_ERROR("Incorrect param");
     return NULL;
 }
 
 
 node_s* diff_plus(node_s* node) {
-    assert(node != NULL);
+    assert(node        != NULL);
+    assert(node->left  != NULL);
+    assert(node->right != NULL);
 
     node_s* diff_node = op_plus(diff(node->left), diff(node->right));
 
@@ -492,7 +467,9 @@ node_s* diff_plus(node_s* node) {
 
 
 node_s* diff_minus(node_s* node) {
-    assert(node != NULL);
+    assert(node        != NULL);
+    assert(node->left  != NULL);
+    assert(node->right != NULL);
 
     node_s* diff_node = op_minus(diff(node->left), diff(node->right));
 
@@ -502,7 +479,9 @@ node_s* diff_minus(node_s* node) {
 
 
 node_s* diff_mul(node_s* node) {
-    assert(node != NULL);
+    assert(node        != NULL);
+    assert(node->left  != NULL);
+    assert(node->right != NULL);
 
     node_s* diff_left  = diff(node->left);
     node_s* diff_right = diff(node->right);
@@ -517,6 +496,9 @@ node_s* diff_mul(node_s* node) {
 
 
 node_s* diff_div(node_s* node) {
+    assert(node        != NULL);
+    assert(node->left  != NULL);
+    assert(node->right != NULL);
 
     node_s* diff_left  = diff(node->left);
     node_s* diff_right = diff(node->right);
@@ -532,6 +514,7 @@ node_s* diff_div(node_s* node) {
 
 node_s* diff_sin(node_s* node) {
     assert(node != NULL);
+    assert(node->left  != NULL);
 
     node_s* diff_node = op_mul(op_cos(copy_branch(node->left), NULL), diff(node->left));
     TEX_DUMP_TEXT("Производная синуса");
@@ -540,6 +523,7 @@ node_s* diff_sin(node_s* node) {
 
 node_s* diff_cos(node_s* node) {
     assert(node != NULL);
+    assert(node->left  != NULL);
 
     node_s* diff_node = op_mul(diff(node->left), op_mul(m_one_node(), op_sin(copy_branch(node->left), NULL)));
 
@@ -572,7 +556,7 @@ node_s* diff_exp(node_s* node) {
 
     } else {
 
-        diff_node = op_mul(copy_branch(node), op_plus(op_mul(diff(node->right), op_ln(node->left, NULL)), op_mul(diff(node->left), op_div(node->right, node->left))));
+        diff_node = op_mul(copy_branch(node), op_plus(op_mul(diff(node->right), op_ln(copy_branch(node->left), NULL)), op_mul(diff(node->left), op_div(copy_branch(copy_branch(node->right)), copy_branch(node->left)))));
         // (f^g)' = f^g(g'*lnf + f'*g/f)
     }
 
@@ -581,7 +565,8 @@ node_s* diff_exp(node_s* node) {
 }
 
 node_s* diff_ln(node_s* node) {
-    assert(node != NULL);
+    assert(node       != NULL);
+    assert(node->left != NULL);
 
     node_s* diff_node = op_mul(op_div(one_node(), copy_branch(node->left)), diff(node->left));
 
@@ -603,8 +588,12 @@ error_code_e open_tex() {
             "\\usepackage[T2A]{fontenc}\n"
             "\\usepackage[russian]{babel}\n"
             "\\usepackage{pgfplots}\n"
+            "\\usepackage{breqn}\n"
             "\\pgfplotsset{compat=1.18}\n"
-            "\\begin{document}\n");
+            "\\title{Обзор функции}\n"
+            "\\author{Differentiator}\n"
+            "\\begin{document}\n"
+            "\\maketitle");
 
     return SUCCESS;
 }
@@ -612,6 +601,10 @@ error_code_e open_tex() {
 
 void _tex_dump_text(const size_t size, const char* const buffer, ...) {
     assert(buffer != NULL);
+
+    if (GLOBAL_TEX_FILE == NULL) {
+        return;
+    }
 
     va_list ap = {};
     va_start(ap, buffer);
@@ -662,9 +655,9 @@ void tex_dump_node(node_s* node) {
 void tex_dump_new_formula(node_s* node) {
     assert(node != NULL);
 
-    fprintf(GLOBAL_TEX_FILE, "\n\\[\n");
+    TEX_DUMP_TEXT("\n\\begin{dmath*}\n");
     tex_dump_node(node);
-    fprintf(GLOBAL_TEX_FILE, "\n\\]\n");
+    TEX_DUMP_TEXT("\n\\end{dmath*}\n");
 
     return;
 }
@@ -679,6 +672,8 @@ error_code_e close_tex() {
         LOG_ERROR("cant close tex file");
         return ERROR_DURING_CLOSE;
     }
+
+    GLOBAL_TEX_FILE = NULL;
 
     system("pdflatex -output-directory=/Users/tamerlannagaev/prodva/THE_DIFFERENTIATOR/logs/tex /Users/tamerlannagaev/prodva/THE_DIFFERENTIATOR/logs/tex/log.tex");
     system("open logs/tex/log.pdf");
@@ -942,15 +937,21 @@ ssize_t count_nodes(node_s* node) {
 
 
 node_s* tex_explain_op(node_s* node, node_s* diff_node) {
+    assert(node      != NULL);
+    assert(diff_node != NULL);
 
-    TEX_DUMP_TEXT("\\[\n")
+    if (GLOBAL_TEX_FILE == NULL) {
+        return diff_node;
+    }
+
+    TEX_DUMP_TEXT("\\begin{dmath*}\n")
     TEX_DUMP_TEXT("\\frac{d}{dx}(")
     tex_dump_node(node);
     TEX_DUMP_TEXT(") = ")
 
     tex_dump_node(diff_node);
     TEX_DUMP_TEXT("\n");
-    TEX_DUMP_TEXT("\\]\n")
+    TEX_DUMP_TEXT("\\end{dmath*}\n")
 
     return diff_node;
 }

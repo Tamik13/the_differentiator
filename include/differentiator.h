@@ -36,6 +36,9 @@ error_code_e exp_simplify  (bin_tree_s* bin_tree, node_s* node);
 
 bool is_const(node_s* node);
 
+void change_to_left_son (bin_tree_s* bin_tree, node_s* node);
+void change_to_right_son(bin_tree_s* bin_tree, node_s* node);
+
 node_s* op_plus (node_s* first_node, node_s* second_node);
 node_s* op_minus(node_s* first_node, node_s* second_node);
 node_s* op_mul  (node_s* first_node, node_s* second_node);

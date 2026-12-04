@@ -72,7 +72,7 @@ error_code_e bin_tree_destroy(bin_tree_s* const bin_tree) {
 }
 
 
-error_code_e bin_tree_insert(bin_tree_s* const bin_tree, node_s** const node, bin_tree_elem elem, elem_type_e elem_type) {
+error_code_e bin_tree_insert(bin_tree_s* const bin_tree, node_s** const node, data_elem_u elem, elem_type_e elem_type) {
     assert(bin_tree != NULL);
     assert(node != NULL);
 
@@ -87,7 +87,17 @@ error_code_e bin_tree_insert(bin_tree_s* const bin_tree, node_s** const node, bi
     (*node)->type   = elem_type,
     (*node)->left   = NULL;
     (*node)->right  = NULL;
-    (*node)->data   = elem;
+
+    if (elem_type == TYPE_OP) {
+        (*node)->data.op = elem.op;
+
+    } else if (elem_type == TYPE_CONST) {
+        (*node)->data.konst = elem.konst;
+
+    } else {
+        (*node)->data.var = elem.var;
+    }
+
     bin_tree->count_nodes++;
 
     LOG_OK("bin_tree_insert successfully elem = " BNT_MDF, elem);
@@ -168,7 +178,7 @@ error_code_e bin_tree_print_preorder(bin_tree_s* const bin_tree, char** buffer) 
         SAFE_CALL( stack_pop(&stack, &node), );
 
         if (node != &void_node_ptr) {
-            count_write += (size_t)snprintf(*buffer + count_write, count_nodes * data_len - count_write, "(" BNT_MDF, (*node)->data);
+            count_write += (size_t)snprintf(*buffer + count_write, count_nodes * data_len - count_write, "(" BNT_MDF, (*node)->data.konst);
         }
 
         if ((*node)->left != NULL && (*node)->right != NULL) {
@@ -367,9 +377,9 @@ void dot_init_node(FILE* const dot_file, const node_s* const node) {
     assert(dot_file != NULL);
     assert(node     != NULL);
 
-    if      (node->type == TYPE_OP)    fprintf(dot_file, "\tnode%p [style=filled; shape=Mrecord;  fillcolor=\"" AQUA_HX "\"; label= \" data = %c | type = %s\"]\n", (void*)node, math_hash_to_char(node->data), elem_type_to_string(node->type));
-    else if (node->type == TYPE_CONST) fprintf(dot_file, "\tnode%p [style=filled; shape=Mrecord;  fillcolor=\"" RED_HX "\"; label= \" data = %lg | type = %s\"]\n", (void*)node, node->data,                    elem_type_to_string(node->type));
-    else                               fprintf(dot_file, "\tnode%p [style=filled; shape=Mrecord;  fillcolor=\"" GREEN_HX "\"; label= \" data = x | type = %s\"]\n", (void*)node,                                elem_type_to_string(node->type));
+    if      (node->type == TYPE_OP)    fprintf(dot_file, "\tnode%p [style=filled; shape=Mrecord;  fillcolor=\"" AQUA_HX "\"; label= \" data = %c | type = %s\"]\n", (void*)node, math_hash_to_char(node->data.op), elem_type_to_string(node->type));
+    else if (node->type == TYPE_CONST) fprintf(dot_file, "\tnode%p [style=filled; shape=Mrecord;  fillcolor=\"" RED_HX "\"; label= \" data = %lg | type = %s\"]\n", (void*)node, node->data.konst,                 elem_type_to_string(node->type));
+    else                               fprintf(dot_file, "\tnode%p [style=filled; shape=Mrecord;  fillcolor=\"" GREEN_HX "\"; label= \" data = x | type = %s\"]\n", (void*)node,                                   elem_type_to_string(node->type));
 
     return;
 }

@@ -2,6 +2,10 @@
 
 extern double GLOBAL_VAR_X;
 
+// 2 funcs from read.cpp
+node_s* get_G(const char* const string, size_t* const ind);
+ssize_t read_to_buffer(const char* const file_name, char** buffer);
+
 typedef node_s*(new_op_node_t)(node_s* first_node, node_s* second_node);
 typedef node_s*(diff_op_t)    (node_s* node);
 typedef void   (tex_dump_op_t)(node_s* node);
@@ -14,9 +18,9 @@ struct op_info {
     ssize_t        number;
 };
 
-node_s* new_node (elem_type_e type, double      value, node_s* left,  node_s* right);
+node_s* new_node (elem_type_e type, data_elem_u value, node_s* left,  node_s* right);
 node_s* copy_node(node_s*     node);
-void    init_node(node_s*     node, elem_type_e type,  double  value, node_s* left,  node_s* right);
+void    init_node(node_s*     node, elem_type_e type,  data_elem_u  value, node_s* left,  node_s* right);
 
 node_s* copy_branch(node_s* node);
 
@@ -65,6 +69,7 @@ error_code_e open_tex            ();
 void         _tex_dump_text      (const size_t size, const char* const buffer, ...);
 void         tex_dump_node       (node_s* node);
 void         tex_dump_new_formula(node_s* node);
+void         tex_very_smart_words();
 error_code_e close_tex           ();
 
 #define TEX_DUMP_TEXT(buffer, ...) _tex_dump_text(sizeof(buffer), buffer __VA_OPT__(,) __VA_ARGS__);

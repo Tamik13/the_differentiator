@@ -24,11 +24,17 @@ enum op_type_e {
     OP_SIN   = 7
 };
 
+union data_elem_u {
+    double    konst;
+    op_type_e op;
+    char*     var;
+};
+
 struct node_s {
-    elem_type_e   type;
-    bin_tree_elem data;
-    node_s*       left;
-    node_s*       right;
+    elem_type_e type;
+    data_elem_u data;
+    node_s*     left;
+    node_s*     right;
 };
 
 struct bin_tree_s {

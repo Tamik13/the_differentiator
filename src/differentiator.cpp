@@ -19,7 +19,7 @@ const op_info op_info_arr[] = \
     //  new_op_node diff_op     tex_dump
 
 error_code_e op_tree_init(bin_tree_s* bin_tree, char** buffer) {
-    ssize_t count_read = read_to_buffer("./src/data.txt", buffer);
+    ssize_t count_read = read_to_buffer("./data.txt", buffer);
 
     if (count_read == -1) {
         LOG_ERROR("error during read data.txt");

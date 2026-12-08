@@ -135,7 +135,6 @@ error_code_e diff_n_times() {
     TEX_DUMP_TEXT("Изначальная формула:\n");
     tex_dump_new_formula(op_tree.root);
 
-
     SAFE_CALL( branch_simplify(&op_tree, op_tree.root), op_tree_destroy(&op_tree, &buffer))
 
     TEX_DUMP_TEXT("Упрощенная формула:\n");
@@ -150,6 +149,10 @@ error_code_e diff_n_times() {
 
         tex_very_smart_words();
         tex_dump_new_formula(diff_tree.root);
+
+        tex_dump_plot(&op_tree, op_tree.root, "x1graph.png", 100);
+        tex_dump_plot(&op_tree, op_tree.root, "x10graph.png", 1000);
+        tex_dump_plot(&op_tree, op_tree.root, "x100graph.png", 10000);
 
         bin_tree_destroy( &op_tree);
         op_tree = diff_tree;

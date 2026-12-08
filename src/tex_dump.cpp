@@ -25,6 +25,7 @@ error_code_e open_tex() {
             "\\usepackage[T2A]{fontenc}\n"
             "\\usepackage[russian]{babel}\n"
             "\\usepackage{pgfplots}\n"
+            "\\usepackage{graphicx}"
             "\\usepackage{breqn}\n"
             "\\pgfplotsset{compat=1.18}\n"
             "\\title{Файлы Шмидта}\n"
@@ -36,7 +37,7 @@ error_code_e open_tex() {
 }
 
 
-void _tex_dump_text(const size_t size, const char* const buffer, ...) {
+void tex_dump_text(const size_t size, const char* const buffer, ...) {
     assert(buffer != NULL);
 
     if (GLOBAL_TEX_FILE == NULL) {
@@ -427,5 +428,74 @@ node_s* tex_explain_op(node_s* node, node_s* diff_node) {
     TEX_DUMP_TEXT("\\end{dmath*}\n")
 
     return diff_node;
+}
+
+
+void tex_dump_plot(bin_tree_s* tree, node_s* node, const char* const png_plot_name, double scale) {
+    assert(tree != NULL);
+    assert(node != NULL);
+
+    make_plot_data(tree, node, scale);
+
+    FILE* plot_file = fopen("./logs/gnuplot/plot.gp", "w");
+
+    if (plot_file == NULL) {
+        LOG_ERROR("cant open plot_file");
+        return;
+    }
+
+    fprintf(plot_file,
+        "# plot.gp\n"
+        "set terminal pngcairo size 1200,700\n\n"
+        "set output \"%s\"\n\n"
+        "set xrange [*:*]\n"
+        "set yrange [*:*]\n\n"
+
+        "plot \"../THE_DIFFERENTIATOR/logs/gnuplot/plot_data.txt\" with lines title \"График по точкам\"",
+        png_plot_name);
+
+
+    if (fclose(plot_file)) {
+        LOG_ERROR("cant close plot_file");
+    }
+
+    system("gnuplot -persist ../THE_DIFFERENTIATOR/logs/gnuplot/plot.gp");
+
+    TEX_DUMP_TEXT("\\begin{figure}[htbp]\n"
+                  "\\t\\centering\n")
+    tex_dump_text(100, "\\includegraphics[width=0.7\\linewidth]{%s}\n", png_plot_name);
+    TEX_DUMP_TEXT("\\end{figure}\n")
+    return;
+}
+
+void make_plot_data(bin_tree_s* tree, node_s* node, double scale) {
+    assert(tree != NULL);
+    assert(node != NULL);
+    assert(scale > 0);
+
+    const size_t count_cords  = 10000;
+    const double left_boarder = (double)count_cords / -2;
+
+    FILE* plot_data_file = fopen("./logs/gnuplot/plot_data.txt", "w");
+
+    if (plot_data_file == NULL) {
+        LOG_ERROR("cant open plot_data_file");
+        return;
+    }
+
+    for (size_t cord_num = 0; cord_num < count_cords; cord_num++) {
+        double coord_x = (left_boarder + cord_num) / scale;
+        GLOBAL_VAR_X = coord_x;
+
+        double coord_y = node_solve(tree, node);
+
+        fprintf(plot_data_file, "%lg %lg\n", coord_x, coord_y);
+    }
+
+    if (fclose(plot_data_file)) {
+        LOG_ERROR("cnat close plot_data_file");
+    }
+
+    return;
 }
 

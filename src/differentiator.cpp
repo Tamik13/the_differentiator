@@ -1,28 +1,52 @@
 #include <assert.h>
 #include <string.h>
-#include <unistd.h>
-#include <fcntl.h>
-#include <stdarg.h>
 #include <math.h>
-#include <time.h>
 
 #include "../include/differentiator.h"
+#include "../include/tex_dump.h"
 
 double GLOBAL_VAR_X = 0;
 
-                       //  hash    new_op_node  diff_op     tex_dump       number
-op_info op_info_arr[] = {{177615,    op_mul,   diff_mul,   tex_dump_mul,   OP_MUL},
-                         {177616,    op_plus,  diff_plus,  tex_dump_plus,  OP_PLUS},
-                         {177618,    op_minus, diff_minus, tex_dump_minus, OP_MINUS},
-                         {177620,    op_div,   diff_div,   tex_dump_div,   OP_DIV},
-                         {177667,    op_exp,   diff_exp,   tex_dump_exp,   OP_EXP},
-                         {5863583,   op_ln,    diff_ln,    tex_dump_ln,    OP_LN},
-                         {193488586, op_cos,   diff_cos,   tex_dump_cos,   OP_COS},
-                         {193505807, op_sin,   diff_sin,   tex_dump_sin,   OP_SIN}};
+const op_info op_info_arr[] = \
+       {{op_mul,    diff_mul,   tex_dump_mul},
+        {op_plus,   diff_plus,  tex_dump_plus},
+        {op_minus,  diff_minus, tex_dump_minus},
+        {op_div,    diff_div,   tex_dump_div},
+        {op_exp,    diff_exp,   tex_dump_exp},
+        {op_ln,     diff_ln,    tex_dump_ln},
+        {op_cos,    diff_cos,   tex_dump_cos},
+        {op_sin,    diff_sin,   tex_dump_sin}};
+    //  new_op_node diff_op     tex_dump
 
-const char* const tex_file_name   = "./logs/tex/log.tex";
-      FILE*       GLOBAL_TEX_FILE = NULL;
+error_code_e op_tree_init(bin_tree_s* bin_tree, char** buffer) {
+    ssize_t count_read = read_to_buffer("./src/data.txt", buffer);
 
+    if (count_read == -1) {
+        LOG_ERROR("error during read data.txt");
+        return ERROR_DURING_READ;
+    }
+
+    size_t ind = 0;
+    bin_tree->root = get_op_tree(*buffer, &ind);
+    bin_tree->count_nodes = count_nodes(bin_tree->root);
+    bin_tree_dmp(bin_tree);
+
+    LOG_OK("op_tree_read successfully");
+    return SUCCESS;
+}
+
+
+error_code_e op_tree_destroy(bin_tree_s* bin_tree, char** buffer) {
+    assert(bin_tree != NULL);
+    assert(buffer   != NULL);
+
+    free(*buffer);
+    *buffer = NULL;
+
+    SAFE_CALL(bin_tree_destroy(bin_tree), )
+
+    return SUCCESS;
+}
 
 
 error_code_e create_diff_tree(bin_tree_s* bin_tree, node_s* node) {
@@ -49,14 +73,21 @@ error_code_e create_diff_tree(bin_tree_s* bin_tree, node_s* node) {
 void init_node(node_s* node, elem_type_e type, data_elem_u value, node_s* left, node_s* right) {
     assert(node != NULL);
 
-    if (type == TYPE_OP) {
-        node->data.op = value.op;
+    switch (type) {
+        case TYPE_OP:
+            node->data.op = value.op;
+            break;
 
-    } else if (type == TYPE_CONST) {
-        node->data.konst = value.konst;
+        case TYPE_CONST:
+            node->data.konst = value.konst;
+            break;
 
-    } else {
-        node->data.var = value.var;
+        case TYPE_VAR:
+            node->data.var = value.var;
+            break;
+
+        default:
+            LOG_ERROR("Incorrect switch");
     }
 
     node->left  = left;
@@ -135,8 +166,6 @@ error_code_e branch_simplify(bin_tree_s* bin_tree, node_s* node) {
     LOG_OK("brunch simplify successfully");
     return SUCCESS;
 }
-
-
 
 
 double node_solve(bin_tree_s* bin_tree, node_s* node) {
@@ -221,6 +250,7 @@ error_code_e conv_consts(bin_tree_s* bin_tree, node_s* node) {
     LOG_OK("conv_consts successfully");
     return SUCCESS;
 }
+
 
 error_code_e plus_simplify (bin_tree_s* bin_tree, node_s* node) {
     assert(node     != NULL);
@@ -330,13 +360,15 @@ error_code_e exp_simplify(bin_tree_s* bin_tree, node_s* node) {
 }
 
 
-
 bool is_const(node_s* node) {
     if (node == NULL) {
-        return true;
+        return false;
 
     } else if (node->type == TYPE_VAR) {
         return false;
+
+    } else if (node->type == TYPE_CONST) {
+        return true;
 
     } else {
         return is_const(node->left) && is_const(node->right);
@@ -384,6 +416,7 @@ node_s* zero_node() {
 node_s* one_node() {
     return new_node(TYPE_CONST, {.konst = 1}, NULL, NULL);
 }
+
 
 node_s* m_one_node() {
     return new_node(TYPE_CONST, {.konst = -1}, NULL, NULL);
@@ -531,6 +564,7 @@ node_s* diff_sin(node_s* node) {
     return tex_explain_op(node, diff_node);
 }
 
+
 node_s* diff_cos(node_s* node) {
     assert(node != NULL);
     assert(node->left  != NULL);
@@ -574,6 +608,7 @@ node_s* diff_exp(node_s* node) {
     return tex_explain_op(node, diff_node);
 }
 
+
 node_s* diff_ln(node_s* node) {
     assert(node       != NULL);
     assert(node->left != NULL);
@@ -585,423 +620,6 @@ node_s* diff_ln(node_s* node) {
 }
 
 
-error_code_e open_tex() {
-    GLOBAL_TEX_FILE = fopen(tex_file_name, "w");
-
-    if (GLOBAL_TEX_FILE == NULL) {
-        LOG_ERROR("cant open tex file");
-        return ERROR_DURING_OPEN;
-    }
-
-    srand((unsigned int)time(NULL));
-
-    fprintf(GLOBAL_TEX_FILE,
-            "\\documentclass[12pt]{article}\n"
-            "\\usepackage[T2A]{fontenc}\n"
-            "\\usepackage[russian]{babel}\n"
-            "\\usepackage{pgfplots}\n"
-            "\\usepackage{breqn}\n"
-            "\\pgfplotsset{compat=1.18}\n"
-            "\\title{Файлы Шмидта}\n"
-            "\\author{Архив, засекреченный кафедрой вышмата}\n"
-            "\\begin{document}\n"
-            "\\maketitle");
-
-    return SUCCESS;
-}
-
-
-void _tex_dump_text(const size_t size, const char* const buffer, ...) {
-    assert(buffer != NULL);
-
-    if (GLOBAL_TEX_FILE == NULL) {
-        return;
-    }
-
-    va_list ap = {};
-    va_start(ap, buffer);
-
-    size_t new_buffer_size = size * 10;
-    char*  new_buffer      = (char*)calloc(new_buffer_size, sizeof(char));
-
-    if (new_buffer == NULL) {
-        LOG_ERROR("cant new_buffer allocate");
-        return;
-    }
-
-    if (vsnprintf(new_buffer, size, buffer, ap) == -1) {
-        LOG_ERROR("error in vsnprintf");
-        return;
-    }
-
-    fprintf(GLOBAL_TEX_FILE, "%s", new_buffer);
-
-    free(new_buffer);
-    return;
-
-}
-
-
-void tex_dump_node(node_s* node) {
-
-    switch (node->type) {
-        case TYPE_CONST:
-            tex_dump_const(node);
-            return;
-
-        case TYPE_VAR:
-            tex_dump_var(node);
-            return;
-
-        case TYPE_OP:
-            tex_dump_op(node);
-            return;
-
-        case NAT:
-        default:
-            LOG_ERROR("incorrect param");
-    }
-}
-
-
-void tex_dump_new_formula(node_s* node) {
-    assert(node != NULL);
-
-    TEX_DUMP_TEXT("\n\\begin{dmath*}\n");
-    tex_dump_node(node);
-    TEX_DUMP_TEXT("\n\\end{dmath*}\n");
-
-    return;
-}
-
-
-void tex_very_smart_words() {
-    size_t count_quote = 12;
-    size_t quote = (size_t)rand() % count_quote;
-
-    switch (quote) {
-        case 0:
-            TEX_DUMP_TEXT("Вы же проходили это в школе?\n");
-            return;
-
-        case 1:
-            TEX_DUMP_TEXT("Это теоретичесий МИНИМУМ! (Не максимум)\n");
-            return;
-
-        case 2:
-            TEX_DUMP_TEXT("Надеюсь, понравилось узнать о Вселенной что-то.\n");
-            return;
-
-        case 3:
-            TEX_DUMP_TEXT("Охх, сейчас такое расскажу...\n");
-            return;
-
-        case 4:
-            TEX_DUMP_TEXT("Часть 6: Частичный нуклеосинтез\n");
-            return;
-
-        case 5:
-            TEX_DUMP_TEXT("Это же плотность энергии вакуума, как вы собрались ее использовать?\n");
-            return;
-
-        case 6:
-            TEX_DUMP_TEXT("Мы как-то очень далеко ушли от основ. Ну ничего, интересно же)\n")
-            return;
-
-        case 7:
-            TEX_DUMP_TEXT("Ощутите перед сном масштабы)\n")
-            return;
-
-        case 8:
-            TEX_DUMP_TEXT("А вам нравятся лабы?\n")
-            return;
-
-        case 9:
-            TEX_DUMP_TEXT("Бомбическая КР получилась для вас)\n")
-            return;
-
-        case 10:
-            TEX_DUMP_TEXT("А то я тоже школьникам когда то делал олимпиадные задачи. Вам лучше их не видеть.\n")
-            return;
-
-        case 11:
-            TEX_DUMP_TEXT("Если не сходится с таблицей, то либо вы ошиблись, либо вам дали гроб. Но кафедра обычно гробы не допускает. Я знаю, я пытался.\n")
-            return;
-
-        default:
-            LOG_ERROR("incorrect switch");
-            return;
-    }
-
-    LOG_ERROR("incorrect switch");
-    return;
-}
-
-
-error_code_e close_tex() {
-    fprintf(GLOBAL_TEX_FILE,
-            "\\end{document}");
-
-    if (fclose(GLOBAL_TEX_FILE) == EOF) {
-        system("pdflatex -output-directory=/Users/tamerlannagaev/prodva/THE_DIFFERENTIATOR/logs/tex /Users/tamerlannagaev/prodva/THE_DIFFERENTIATOR/logs/tex/log.tex");
-        LOG_ERROR("cant close tex file");
-        return ERROR_DURING_CLOSE;
-    }
-
-    GLOBAL_TEX_FILE = NULL;
-
-    system("pdflatex -output-directory=/Users/tamerlannagaev/prodva/THE_DIFFERENTIATOR/logs/tex /Users/tamerlannagaev/prodva/THE_DIFFERENTIATOR/logs/tex/log.tex");
-    system("open logs/tex/log.pdf");
-
-    return SUCCESS;
-}
-
-
-void tex_dump_const(node_s* node) {
-    assert(node != NULL);
-
-    if (node->data.konst >= 0) fprintf(GLOBAL_TEX_FILE, "%lg",   node->data.konst);
-    else                       fprintf(GLOBAL_TEX_FILE, "(%lg)", node->data.konst);
-
-    return;
-}
-
-
-void tex_dump_var(node_s* node) {
-    assert(node != NULL);
-
-    fprintf(GLOBAL_TEX_FILE, "x");
-
-    return;
-}
-
-
-void tex_dump_op(node_s* node) {
-    assert(node != NULL);
-
-    op_info_arr[node->data.op].tex_dump(node);
-}
-
-
-void tex_dump_plus(node_s* node) {
-    assert(node != NULL);
-
-    if (node->left != NULL) {
-        tex_dump_node(node->left);
-    } else {
-        LOG_ERROR("plus dont have left son");
-        return;
-    }
-
-    fprintf(GLOBAL_TEX_FILE, "+");
-
-    if (node->right != NULL) {
-        tex_dump_node(node->right);
-    } else {
-        LOG_ERROR("plus dont have right son");
-        return;
-    }
-
-
-    return;
-}
-
-
-void tex_dump_minus(node_s* node) {
-    assert(node != NULL);
-
-
-    if (node->left != NULL) {
-        tex_dump_node(node->left);
-    } else {
-        LOG_ERROR("minus dont have left son");
-        return;
-    }
-
-    fprintf(GLOBAL_TEX_FILE, " - ");
-
-    if (node->right != NULL) {
-        tex_dump_node(node->right);
-    } else {
-        LOG_ERROR("minus dont have right son");
-        return;
-    }
-
-    return;
-}
-
-
-void tex_dump_mul(node_s* node) {
-    assert(node != NULL);
-
-    if (node->left != NULL) {
-
-        if (node->left->type == TYPE_OP && (node->left->data.op == OP_PLUS || node->left->data.op == OP_MINUS)) {
-            fprintf(GLOBAL_TEX_FILE, "(");
-        }
-
-        tex_dump_node(node->left);
-
-    } else {
-        LOG_ERROR("mul dont have left son");
-        return;
-    }
-
-    if (node->left->type == TYPE_OP && (node->left->data.op == OP_PLUS || node->left->data.op == OP_MINUS)) {
-        fprintf(GLOBAL_TEX_FILE, ")");
-    }
-
-    fprintf(GLOBAL_TEX_FILE, " \\cdot ");
-
-    if (node->right != NULL) {
-        tex_dump_node(node->right);
-    } else {
-        LOG_ERROR("mul dont have right son");
-        return;
-    }
-
-    return;
-}
-
-
-void tex_dump_div(node_s* node) {
-    assert(node != NULL);
-
-    fprintf(GLOBAL_TEX_FILE, "\\frac{");
-
-    if (node->left != NULL) {
-        tex_dump_node(node->left);
-    } else {
-        LOG_ERROR("div dont have left son");
-        return;
-    }
-
-    fprintf(GLOBAL_TEX_FILE, "}{");
-
-    if (node->right != NULL) {
-        tex_dump_node(node->right);
-    } else {
-        LOG_ERROR("div dont have right son");
-        return;
-    }
-
-    fprintf(GLOBAL_TEX_FILE, "}");
-
-    return;
-}
-
-
-void tex_dump_cos(node_s* node) {
-    assert(node != NULL);
-
-    fprintf(GLOBAL_TEX_FILE, "\\cos{(");
-
-    if (node->left != NULL) {
-        tex_dump_node(node->left);
-    } else {
-        LOG_ERROR("cos dont have left son");
-        return;
-    }
-
-    fprintf(GLOBAL_TEX_FILE, ")}");
-
-    return;
-}
-
-
-void tex_dump_sin(node_s* node) {
-    assert(node != NULL);
-
-    fprintf(GLOBAL_TEX_FILE, "\\sin{(");
-
-    if (node->left != NULL) {
-        tex_dump_node(node->left);
-    } else {
-        LOG_ERROR("sin dont have left son");
-        return;
-    }
-
-    fprintf(GLOBAL_TEX_FILE, ")}");
-
-    return;
-}
-
-
-void tex_dump_exp(node_s* node) {
-    assert(node != NULL);
-
-    fprintf(GLOBAL_TEX_FILE, "{");
-
-    if (node->left->type == TYPE_OP && node->right != NULL) {
-        fprintf(GLOBAL_TEX_FILE, "(");
-    }
-
-    if (node->left != NULL) {
-        tex_dump_node(node->left);
-    } else {
-        LOG_ERROR("exp dont have left son");
-        return;
-    }
-
-    if (node->left->type == TYPE_OP && node->right != NULL) {
-        fprintf(GLOBAL_TEX_FILE, ")");
-    }
-
-    fprintf(GLOBAL_TEX_FILE, "}^{");
-
-    if (node->right != NULL) {
-        tex_dump_node(node->right);
-    } else {
-        LOG_ERROR("exp dont have right son");
-        return;
-    }
-
-    fprintf(GLOBAL_TEX_FILE, "}");
-
-    return;
-}
-
-void tex_dump_ln(node_s* node) {
-    assert(node != NULL);
-
-    fprintf(GLOBAL_TEX_FILE, "\\ln{(");
-
-    if (node->left != NULL) {
-        tex_dump_node(node->left);
-    } else {
-        LOG_ERROR("ln dont have left son");
-        return;
-    }
-
-    fprintf(GLOBAL_TEX_FILE, ")}");
-
-    return;
-}
-
-
-ssize_t op_hash_bin_psk(unsigned long hash) {
-    ssize_t l = 0, r = sizeof(op_info_arr) / sizeof(op_info_arr[0]) - 1;
-
-    while (l < r) {
-        assert(l <= r);
-        ssize_t m = (l + r) / 2;
-
-        if (op_info_arr[m].hash == hash) {
-            return (size_t)op_info_arr[m].number;
-        } else if (op_info_arr[m].hash < hash) {
-            l = m + 1;
-        } else {
-            r = m - 1;
-        }
-    }
-
-    if (op_info_arr[l].hash == hash) {
-        return (size_t)op_info_arr[l].number;
-    }
-
-    return -1;
-}
-
 ssize_t count_nodes(node_s* node) {
     if (node == NULL) {
         return 0;
@@ -1010,30 +628,4 @@ ssize_t count_nodes(node_s* node) {
     return count_nodes(node->left) + count_nodes(node->right) + 1;
 }
 
-
-node_s* tex_explain_op(node_s* node, node_s* diff_node) {
-    assert(node      != NULL);
-    assert(diff_node != NULL);
-
-    if (GLOBAL_TEX_FILE == NULL) {
-        return diff_node;
-    }
-
-    bin_tree_s diff_tree  = {};
-    diff_tree.count_nodes = count_nodes(diff_node);
-    diff_tree.root        = diff_node;
-
-    branch_simplify(&diff_tree, diff_node);
-
-    TEX_DUMP_TEXT("\\begin{dmath*}\n")
-    TEX_DUMP_TEXT("\\frac{d}{dx}(")
-    tex_dump_node(node);
-    TEX_DUMP_TEXT(") = ")
-
-    tex_dump_node(diff_node);
-    TEX_DUMP_TEXT("\n");
-    TEX_DUMP_TEXT("\\end{dmath*}\n")
-
-    return diff_node;
-}
 

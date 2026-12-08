@@ -8,20 +8,20 @@
 
 #include "../include/differentiator.h"
 
-node_s* get_G(const char* const string, size_t* const ind);
-node_s* get_E(const char* const string, size_t* const ind);
-node_s* get_T(const char* const string, size_t* const ind);
-node_s* get_S(const char* const string, size_t* const ind);
-node_s* get_D(const char* const string, size_t* const ind);
-node_s* get_P(const char* const string, size_t* const ind);
-node_s* get_V(const char* const string, size_t* const ind);
-node_s* get_N(const char* const string, size_t* const ind);
+node_s* get_op_tree(const char* const string, size_t* const ind);
+node_s* get_sum    (const char* const string, size_t* const ind);
+node_s* get_mul    (const char* const string, size_t* const ind);
+node_s* get_fun    (const char* const string, size_t* const ind);
+node_s* get_exp    (const char* const string, size_t* const ind);
+node_s* get_staples(const char* const string, size_t* const ind);
+node_s* get_var    (const char* const string, size_t* const ind);
+node_s* get_num    (const char* const string, size_t* const ind);
 
-void    next_symbol   (const char* const string,    size_t* const ind);
+void    next_symbol(const char* const string, size_t* const ind);
 
 
-node_s* get_G(const char* const string, size_t* const ind) {
-    node_s* val = get_E(string, ind);
+node_s* get_op_tree(const char* const string, size_t* const ind) {
+    node_s* val = get_sum(string, ind);
 
     assert(string[*ind] == '$');
     next_symbol(string, ind);
@@ -30,18 +30,18 @@ node_s* get_G(const char* const string, size_t* const ind) {
 }
 
 
-node_s* get_E(const char* const string, size_t* const ind) {
-    node_s* val = get_T(string, ind);
+node_s* get_sum(const char* const string, size_t* const ind) {
+    node_s* val = get_mul(string, ind);
 
     while (string[*ind] == '+' || string[*ind] == '-') {
 
         if (string[*ind] == '+') {
             next_symbol(string, ind);
-            val = op_plus(val, get_T(string, ind));
+            val = op_plus(val, get_mul(string, ind));
 
         } else {
             next_symbol(string, ind);
-            val = op_minus(val, get_T(string, ind));
+            val = op_minus(val, get_mul(string, ind));
         }
     }
 
@@ -49,18 +49,18 @@ node_s* get_E(const char* const string, size_t* const ind) {
 }
 
 
-node_s* get_T(const char* const string, size_t* const ind) {
-    node_s* val = get_S(string, ind);
+node_s* get_mul(const char* const string, size_t* const ind) {
+    node_s* val = get_fun(string, ind);
 
     while (string[*ind] == '*' || string[*ind] == '/') {
 
         if (string[*ind] == '*') {
             next_symbol(string, ind);
-            val = op_mul(val, get_S(string, ind));
+            val = op_mul(val, get_fun(string, ind));
 
         } else {
             next_symbol(string, ind);
-            val = op_div(val, get_S(string, ind));
+            val = op_div(val, get_fun(string, ind));
         }
     }
 
@@ -68,7 +68,7 @@ node_s* get_T(const char* const string, size_t* const ind) {
 }
 
 
-node_s* get_S(const char* const string, size_t* const ind) {
+node_s* get_fun(const char* const string, size_t* const ind) {
     int is_sin = strncmp(&string[*ind], "sin", sizeof("sin") - 1);
     int is_cos = strncmp(&string[*ind], "cos", sizeof("cos") - 1);
     int is_ln  = strncmp(&string[*ind], "ln",  sizeof("ln")  - 1);
@@ -76,52 +76,52 @@ node_s* get_S(const char* const string, size_t* const ind) {
 
     if (is_sin == 0) {
         *ind += 3;
-        return op_sin((get_D(string, ind)), NULL);
+        return op_sin((get_exp(string, ind)), NULL);
     }
 
     if (is_cos == 0) {
         *ind += 3;
-        return op_cos(get_D(string, ind), NULL);
+        return op_cos(get_exp(string, ind), NULL);
     }
 
     if (is_ln == 0) {
         *ind += 2;
-        return op_ln(get_D(string, ind), NULL);
+        return op_ln(get_exp(string, ind), NULL);
     }
 
-    return get_D(string, ind);
+    return get_exp(string, ind);
 }
 
 
-node_s* get_D(const char* const string, size_t* const ind) {
-    node_s* val = get_P(string, ind);
+node_s* get_exp(const char* const string, size_t* const ind) {
+    node_s* val = get_staples(string, ind);
 
     if (string[*ind] == '^') {
         next_symbol(string, ind);
-        val = op_exp(val, get_D(string, ind));
+        val = op_exp(val, get_exp(string, ind));
     }
 
     return val;
 }
 
 
-node_s* get_P(const char* const string, size_t* const ind) {
+node_s* get_staples(const char* const string, size_t* const ind) {
 
     if (string[*ind] == '(') {
         next_symbol(string, ind);
-        node_s* val = get_E(string, ind);
+        node_s* val = get_sum(string, ind);
         assert(string[*ind] == ')');
         next_symbol(string, ind);
         return val;
 
     } else {
-        return get_V(string, ind);
+        return get_var(string, ind);
     }
 }
 
-node_s* get_V(const char* const string, size_t* const ind) {
+node_s* get_var(const char* const string, size_t* const ind) {
     if ('0' <= string[*ind] && string[*ind] <= '9') {
-        return get_N(string, ind);
+        return get_num(string, ind);
     }
 
     size_t ind_copy = *ind;
@@ -145,7 +145,7 @@ node_s* get_V(const char* const string, size_t* const ind) {
 }
 
 
-node_s* get_N(const char* const string, size_t* const ind) {
+node_s* get_num(const char* const string, size_t* const ind) {
     data_elem_u val = {};
     val.konst = 0;
 

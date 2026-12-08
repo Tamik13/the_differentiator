@@ -3,20 +3,27 @@
 #include <string.h>
 
 #include "../include/differentiator.h"
+#include "../include/tex_dump.h"
 
-error_code_e op_tree_init       (      bin_tree_s*         bin_tree, char**  buffer);
-error_code_e string_to_node_elem(const char*               string,   node_s* node);
-ssize_t      read_to_buffer     (const char*         const file,     char**  buffer);
-error_code_e op_tree_destroy    (      bin_tree_s*         bin_tree, char** buffer);
+error_code_e string_to_node_elem(const char* string, node_s* node);
+ssize_t      read_to_buffer     (const char* const file, char**  buffer);
+error_code_e op_tree_destroy    (bin_tree_s* bin_tree, char** buffer);
+
+error_code_e diff_n_times();
+error_code_e diff_in_dot_solve();
+
+struct coord {
+    double x;
+    double y;
+};
+
+error_code_e gnu_plot_print(node_s* node, double scale);
 
 error_code_e open_menu();
 
 ssize_t read_answer();
 double  read_dot   ();
 size_t  read_size_t();
-
-error_code_e diff_solve();
-error_code_e diff_in_dot_solve();
 
 void clean_buffer();
 
@@ -30,37 +37,6 @@ int main() {
 }
 
 
-error_code_e op_tree_init(bin_tree_s* bin_tree, char** buffer) {
-    ssize_t count_read = read_to_buffer("./src/data.txt", buffer);
-
-    if (count_read == -1) {
-        LOG_ERROR("error during read data.txt");
-        return ERROR_DURING_READ;
-    }
-
-    size_t ind = 0;
-    bin_tree->root = get_G(*buffer, &ind);
-    bin_tree->count_nodes = count_nodes(bin_tree->root);
-    bin_tree_dmp(bin_tree);
-
-    LOG_OK("op_tree_read successfully");
-    return SUCCESS;
-}
-
-
-error_code_e op_tree_destroy(bin_tree_s* bin_tree, char** buffer) {
-    assert(bin_tree != NULL);
-    assert(buffer   != NULL);
-
-    free(*buffer);
-    *buffer = NULL;
-
-    SAFE_CALL(bin_tree_destroy(bin_tree), )
-
-    return SUCCESS;
-}
-
-
 error_code_e open_menu() {
 
     while (true) {
@@ -71,7 +47,7 @@ error_code_e open_menu() {
                 return SUCCESS;
 
             case 1:
-                diff_solve();
+                diff_n_times();
                 break;
 
             case 2:
@@ -144,7 +120,7 @@ size_t read_size_t() {
 }
 
 
-error_code_e diff_solve() {
+error_code_e diff_n_times() {
 
     char*      buffer = NULL;
     bin_tree_s op_tree = {};
@@ -202,6 +178,25 @@ error_code_e diff_in_dot_solve() {
     printf("Ответ: %lg\n", node_solve(&diff_tree, diff_tree.root));
     op_tree_destroy(&op_tree, &buffer);
     bin_tree_destroy(&diff_tree);
+
+    return SUCCESS;
+}
+
+
+error_code_e gnu_plot_print(bin_tree_s* bin_tree, node_s* node, double scale) {
+    assert(node != NULL);
+
+    const size_t count_cords  = 100;
+    const double left_boarder = (double)count_cords / -2;
+
+    coord cords[count_cords] = {};
+
+    for (size_t cord_num = 0; cord_num < count_cords; cord_num++) {
+        double coord_x = (left_boarder + cord_num) / scale;
+        GLOBAL_VAR_X = coord_x;
+        double coord_y = node_solve(bin_tree, node);
+        cords[cord_num] = {coord_x, coord_y};
+    }
 
     return SUCCESS;
 }

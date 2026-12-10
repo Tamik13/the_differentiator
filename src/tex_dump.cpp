@@ -10,6 +10,8 @@
 FILE*             GLOBAL_TEX_FILE = NULL;
 const char* const tex_file_name   = "./logs/tex/log.tex";
 
+void make_title();
+
 error_code_e open_tex() {
     GLOBAL_TEX_FILE = fopen(tex_file_name, "w");
 
@@ -28,12 +30,30 @@ error_code_e open_tex() {
             "\\usepackage{graphicx}"
             "\\usepackage{breqn}\n"
             "\\pgfplotsset{compat=1.18}\n"
-            "\\title{Файлы Шмидта}\n"
-            "\\author{Архив, засекреченный кафедрой вышмата}\n"
-            "\\begin{document}\n"
-            "\\maketitle");
+            "\\begin{document}\n");
+
+    make_title();
 
     return SUCCESS;
+}
+
+
+void make_title() {
+
+    fprintf(GLOBAL_TEX_FILE,
+            "\\begin{titlepage}\n"
+            "\\thispagestyle{empty}\n"
+            "\\centerline{\\large Министерство науки и высшего образования РФ}\n"
+            "\\centerline{\\large НИУ \"Московский физико технический университет\"}\n"
+            "\\centerline{\\large Кафедра высшей математики}\n"
+            "\\vfill\n"
+            "\\centerline{\\LARGE \\bfseries Файлы Шмидта}\n"
+            "\\centerline{\\Large \\bfseries Засекреченный архив}\n"
+            "\\vfill\n"
+            "\\centerline{Долгопа --- 2026\n}\n"
+            "\\end{titlepage}\n");
+
+    return;
 }
 
 

@@ -9,8 +9,8 @@ double GLOBAL_VAR_X = 0;
 
 const op_info op_info_arr[] = \
        {{op_mul,    diff_mul,   tex_dump_mul},
-        {op_plus,   diff_plus,  tex_dump_plus},
-        {op_minus,  diff_minus, tex_dump_minus},
+        {op_pl,     diff_pl,    tex_dump_plus},
+        {op_min,    diff_min,   tex_dump_minus},
         {op_div,    diff_div,   tex_dump_div},
         {op_exp,    diff_exp,   tex_dump_exp},
         {op_ln,     diff_ln,    tex_dump_ln},
@@ -19,7 +19,7 @@ const op_info op_info_arr[] = \
     //  new_op_node diff_op     tex_dump
 
 error_code_e op_tree_init(bin_tree_s* bin_tree, char** buffer) {
-    ssize_t count_read = read_to_buffer("./data.txt", buffer);
+    ssize_t count_read = read_to_buffer("./expression.txt", buffer);
 
     if (count_read == -1) {
         LOG_ERROR("error during read data.txt");
@@ -86,6 +86,7 @@ void init_node(node_s* node, elem_type_e type, data_elem_u value, node_s* left, 
             node->data.var = value.var;
             break;
 
+        case NAT:
         default:
             LOG_ERROR("Incorrect switch");
     }
@@ -127,15 +128,15 @@ node_s* copy_node(node_s* node) {
 }
 
 
-node_s* copy_branch(node_s* node) {
+node_s* branch_cpy(node_s* node) {
 
     if (node == NULL) {
         return NULL;
     }
 
     node_s* node_copy = copy_node  (node);
-    node_copy->left   = copy_branch(node->left);
-    node_copy->right  = copy_branch(node->right);
+    node_copy->left   = branch_cpy(node->left);
+    node_copy->right  = branch_cpy(node->right);
 
     return node_copy;
 }
@@ -168,7 +169,7 @@ error_code_e branch_simplify(bin_tree_s* bin_tree, node_s* node) {
 }
 
 
-double node_solve(bin_tree_s* bin_tree, node_s* node) {
+double node_solve(node_s* node) {
     assert(node        != NULL);
 
     if (node->type == TYPE_CONST) {
@@ -181,34 +182,33 @@ double node_solve(bin_tree_s* bin_tree, node_s* node) {
 
     switch (node->data.op) {
             case OP_PLUS:
-                return node_solve(bin_tree, node->left) + node_solve(bin_tree, node->right);
+                return node_solve(node->left) + node_solve(node->right);
 
             case OP_MINUS:
-                return node_solve(bin_tree, node->left) - node_solve(bin_tree, node->right);
+                return node_solve(node->left) - node_solve(node->right);
 
             case OP_MUL:
-                return node_solve(bin_tree, node->left) * node_solve(bin_tree, node->right);
+                return node_solve(node->left) * node_solve(node->right);
 
             case OP_DIV:
-                return node_solve(bin_tree, node->left) / node_solve(bin_tree, node->right);
+                return node_solve(node->left) / node_solve(node->right);
 
             case OP_SIN:
-                return sin(node_solve(bin_tree, node->left));
+                return sin(node_solve(node->left));
 
             case OP_COS:
-                return cos(node_solve(bin_tree, node->left));
+                return cos(node_solve(node->left));
 
             case OP_LN:
-                return log(node_solve(bin_tree, node->left));
+                return log(node_solve(node->left));
 
             case OP_EXP:
-                return solve_exp(node_solve(bin_tree, node->left), node_solve(bin_tree, node->right));
+                return solve_exp(node_solve(node->left), node_solve(node->right));
 
             default:
                 LOG_ERROR("Incorrect param");
         }
 
-    bin_tree_dmp(bin_tree);
     return NAN;
 }
 
@@ -233,7 +233,7 @@ error_code_e conv_consts(bin_tree_s* bin_tree, node_s* node) {
         assert(node->type == TYPE_OP);
 
         data_elem_u new_data = {};
-        new_data.konst = node_solve(bin_tree, node);
+        new_data.konst = node_solve(node);
 
         if (isnan(new_data.konst)) {
             LOG_ERROR("cant solve node");
@@ -260,14 +260,11 @@ error_code_e plus_simplify (bin_tree_s* bin_tree, node_s* node) {
         return SUCCESS;
     }
 
-    if (node->left->data.konst == 0  && node->left->type == TYPE_CONST) {
-
+    if (is_lson_zero(node) && is_const(node->left)) {
         change_to_right_son(bin_tree, node);
 
-    } else if (node->right->data.konst == 0 && node->right->type  == TYPE_CONST) {
-
+    } else if (is_rson_zero(node) && is_const(node->right)){
         change_to_left_son(bin_tree, node);
-
     }
 
     LOG_OK("plus_simplify successfully");
@@ -283,14 +280,11 @@ error_code_e minus_simplify(bin_tree_s* bin_tree, node_s* node) {
         return SUCCESS;
     }
 
-    if (node->left->data.konst == 0  && node->left->type == TYPE_CONST) {
-
+    if (is_lson_zero(node) && is_const(node->left)) {
         change_to_right_son(bin_tree, node);
 
-    } else if (node->right->data.konst == 0 && node->right->type  == TYPE_CONST) {
-
+    } else if (is_rson_zero(node) && is_const(node->right)) {
         change_to_left_son(bin_tree, node);
-
     }
 
     LOG_OK("minus_simplify successfully");
@@ -306,22 +300,19 @@ error_code_e mul_simplify  (bin_tree_s* bin_tree, node_s* node) {
         return SUCCESS;
     }
 
-    if ((node->left->data.konst  == 0 && node->left->type  == TYPE_CONST) ||
-        (node->right->data.konst == 0 && node->right->type == TYPE_CONST)) {
+    if ((is_lson_zero(node) && is_const(node->left)) ||
+        (is_rson_zero(node) && is_const(node->right))) { // TODO DSL для условий
 
         bin_tree_del_node(bin_tree, &node->left);
         bin_tree_del_node(bin_tree, &node->right);
 
         init_node(node, TYPE_CONST, {.konst = 0}, NULL, NULL);
 
-    } else if (node->left->data.konst == 1 && node->left->type  == TYPE_CONST) {
-
+    } else if (is_lson_one(node) && is_const(node->left)) {
         change_to_right_son(bin_tree, node);
 
-    } else if (node->right->data.konst == 1 && node->right->type  == TYPE_CONST) {
-
+    } else if (is_rson_one(node) && is_const(node->right)) {
         change_to_left_son(bin_tree, node);
-
     }
 
     LOG_OK("mul_simplify successfully");
@@ -337,13 +328,13 @@ error_code_e exp_simplify(bin_tree_s* bin_tree, node_s* node) {
         return SUCCESS;
     }
 
-    if (node->left->data.konst  == 1 && node->left->type  == TYPE_CONST ||
-        node->right->data.konst == 1 && node->right->type == TYPE_CONST ||
-        node->left->data.konst  == 0 && node->left->type == TYPE_CONST) {
+    if ((is_lson_one(node)  && is_const(node->left)) ||
+        (is_rson_one(node)  && is_const(node->right)) ||
+        (is_lson_zero(node) && is_const(node->left))) {
 
         change_to_left_son(bin_tree, node);
 
-    } else if (node->right->data.konst == 0 && node->right->type == TYPE_CONST) {
+    } else if (is_rson_zero(node) && is_const(node->right)) {
 
         node_s* left_son  = node->left;
         node_s* right_son = node->right;
@@ -359,8 +350,14 @@ error_code_e exp_simplify(bin_tree_s* bin_tree, node_s* node) {
     return SUCCESS;
 }
 
-
 bool is_const(node_s* node) {
+    assert(node != NULL);
+    return node->type == TYPE_CONST;
+}
+
+
+bool is_brunch_const(node_s* node) {
+    assert(node != NULL);
     if (node == NULL) {
         return false;
 
@@ -371,7 +368,7 @@ bool is_const(node_s* node) {
         return true;
 
     } else {
-        return is_const(node->left) && is_const(node->right);
+        return is_brunch_const(node->left) && is_brunch_const(node->right);
     }
 }
 
@@ -423,13 +420,13 @@ node_s* m_one_node() {
 }
 
 
-node_s* op_plus(node_s* first_node, node_s* second_node) {
+node_s* op_pl(node_s* first_node, node_s* second_node) {
     assert(first_node != NULL); assert(second_node != NULL);
     return new_node(TYPE_OP, {.op = OP_PLUS}, first_node, second_node);
 }
 
 
-node_s* op_minus(node_s* first_node, node_s* second_node) {
+node_s* op_min(node_s* first_node, node_s* second_node) {
     assert(first_node != NULL); assert(second_node != NULL);
     return new_node(TYPE_OP, {.op = OP_MINUS}, first_node, second_node);
 }
@@ -443,19 +440,21 @@ node_s* op_mul(node_s* first_node, node_s* second_node) {
 
 node_s* op_div(node_s* first_node, node_s* second_node) {
     assert(first_node != NULL); assert(second_node != NULL);
-    return new_node(TYPE_OP, {.op = OP_DIV}, copy_branch(first_node), copy_branch(second_node));
+    return new_node(TYPE_OP, {.op = OP_DIV}, branch_cpy(first_node), branch_cpy(second_node));
 }
 
 
 node_s* op_sin(node_s* first_node, node_s* second_node) {
     assert(first_node != NULL);
-    return new_node(TYPE_OP, {.op = OP_SIN}, first_node, NULL);
+    second_node = NULL;
+    return new_node(TYPE_OP, {.op = OP_SIN}, first_node, second_node);
 }
 
 
 node_s* op_cos(node_s* first_node, node_s* second_node) {
     assert(first_node != NULL);
-    return new_node(TYPE_OP, {.op = OP_COS}, first_node, NULL);
+    second_node = NULL;
+    return new_node(TYPE_OP, {.op = OP_COS}, first_node, second_node);
 }
 
 
@@ -496,24 +495,24 @@ node_s* diff(node_s* node) {
 }
 
 
-node_s* diff_plus(node_s* node) {
+node_s* diff_pl(node_s* node) {
     assert(node        != NULL);
     assert(node->left  != NULL);
     assert(node->right != NULL);
 
-    node_s* diff_node = op_plus(diff(node->left), diff(node->right));
+    node_s* diff_node = op_pl(diff(node->left), diff(node->right));
 
     tex_very_smart_words();
     return tex_explain_op(node, diff_node);
 }
 
 
-node_s* diff_minus(node_s* node) {
+node_s* diff_min(node_s* node) {
     assert(node        != NULL);
     assert(node->left  != NULL);
     assert(node->right != NULL);
 
-    node_s* diff_node = op_minus(diff(node->left), diff(node->right));
+    node_s* diff_node = op_min(diff(node->left), diff(node->right));
 
     tex_very_smart_words();
     return tex_explain_op(node, diff_node);
@@ -527,10 +526,10 @@ node_s* diff_mul(node_s* node) {
 
     node_s* diff_left  = diff(node->left);
     node_s* diff_right = diff(node->right);
-    node_s* copy_left  = copy_branch(node->left);
-    node_s* copy_right = copy_branch(node->right);
+    node_s* copy_left  = branch_cpy(node->left);
+    node_s* copy_right = branch_cpy(node->right);
 
-    node_s* diff_node = op_plus(op_mul(diff_left, copy_right), op_mul(diff_right, copy_left)); // TODO branch simplify
+    node_s* diff_node = op_pl(op_mul(diff_left, copy_right), op_mul(diff_right, copy_left)); // TODO branch simplify
 
     tex_very_smart_words();
     return tex_explain_op(node, diff_node);
@@ -544,10 +543,11 @@ node_s* diff_div(node_s* node) {
 
     node_s* diff_left  = diff(node->left);
     node_s* diff_right = diff(node->right);
-    node_s* copy_left  = copy_branch(node->left);
-    node_s* copy_right = copy_branch(node->right);
+    node_s* copy_left  = branch_cpy(node->left);
+    node_s* copy_right = branch_cpy(node->right);
 
-    node_s* diff_node = op_div(op_minus(op_mul(diff_left, copy_right), op_mul(copy_left, diff_right)), op_mul(copy_right, copy_right));
+    node_s* diff_node = op_div(op_min(op_mul(diff_left, copy_right), op_mul(copy_left, diff_right)),
+                                        op_mul(copy_right, copy_right));
 
     tex_very_smart_words();
     return tex_explain_op(node, diff_node);
@@ -558,7 +558,7 @@ node_s* diff_sin(node_s* node) {
     assert(node != NULL);
     assert(node->left  != NULL);
 
-    node_s* diff_node = op_mul(op_cos(copy_branch(node->left), NULL), diff(node->left));
+    node_s* diff_node = op_mul(op_cos(branch_cpy(node->left), NULL), diff(node->left));
 
     tex_very_smart_words();
     return tex_explain_op(node, diff_node);
@@ -569,7 +569,7 @@ node_s* diff_cos(node_s* node) {
     assert(node != NULL);
     assert(node->left  != NULL);
 
-    node_s* diff_node = op_mul(diff(node->left), op_mul(m_one_node(), op_sin(copy_branch(node->left), NULL)));
+    node_s* diff_node = op_mul(diff(node->left), op_mul(m_one_node(), op_sin(branch_cpy(node->left), NULL)));
 
     tex_very_smart_words();
     return tex_explain_op(node, diff_node);
@@ -581,8 +581,8 @@ node_s* diff_exp(node_s* node) {
     assert(node->left  != NULL);
     assert(node->right != NULL);
 
-    bool is_left_const  = is_const(node->left);
-    bool is_right_const = is_const(node->right);
+    bool is_left_const  = is_brunch_const(node->left);
+    bool is_right_const = is_brunch_const(node->right);
 
     node_s* diff_node = NULL;
 
@@ -592,15 +592,23 @@ node_s* diff_exp(node_s* node) {
 
     } else if (!is_left_const && is_right_const) {
 
-        diff_node = op_mul(op_mul(copy_branch(node->right), op_exp(copy_branch(node->left), op_minus(copy_branch(node->right), one_node()))), diff(node->left));
+        diff_node = op_mul(op_mul(branch_cpy(node->right), op_exp(branch_cpy(node->left),
+                        op_min(branch_cpy(node->right), one_node()))), diff(node->left));
 
     } else if (is_left_const && !is_right_const) {
 
-        diff_node = op_mul(op_mul(copy_branch(node), op_ln(node->left, NULL)), diff(node->right));
+        diff_node = op_mul(op_mul(branch_cpy(node), op_ln(node->left, NULL)), diff(node->right));
 
-    } else {
+    } else { // TODO разбить на строчки
 
-        diff_node = op_mul(copy_branch(node), op_plus(op_mul(diff(node->right), op_ln(copy_branch(node->left), NULL)), op_mul(diff(node->left), op_div(copy_branch(copy_branch(node->right)), copy_branch(node->left)))));
+        diff_node = op_mul(branch_cpy(node), op_pl(
+                op_mul(
+                    diff(node->right), op_ln(branch_cpy(node->left), NULL)),
+                    op_mul(diff(node->left), op_div(
+                        branch_cpy(branch_cpy(node->right)),
+                        branch_cpy(node->left))
+                        )
+                ));
         // (f^g)' = f^g(g'*lnf + f'*g/f)
     }
 
@@ -613,10 +621,38 @@ node_s* diff_ln(node_s* node) {
     assert(node       != NULL);
     assert(node->left != NULL);
 
-    node_s* diff_node = op_mul(op_div(one_node(), copy_branch(node->left)), diff(node->left));
+    node_s* diff_node = op_mul(op_div(one_node(), branch_cpy(node->left)), diff(node->left));
 
     tex_very_smart_words();
     return tex_explain_op(node, diff_node);
+}
+
+
+bool is_rson_one(node_s* node) {
+    assert(node != NULL);
+
+    return node->right->data.konst == 1;
+}
+
+
+bool is_lson_one(node_s* node) {
+    assert(node != NULL);
+
+    return node->left->data.konst == 1;
+}
+
+
+bool is_rson_zero(node_s* node) {
+    assert(node != NULL);
+
+    return node->right->data.konst == 0;
+}
+
+
+bool is_lson_zero(node_s* node) {
+    assert(node != NULL);
+
+    return node->left->data.konst == 0;
 }
 
 

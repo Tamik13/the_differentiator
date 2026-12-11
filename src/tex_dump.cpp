@@ -202,6 +202,7 @@ error_code_e close_tex() {
     return SUCCESS;
 }
 
+
 void tex_dump_const(node_s* node) {
     assert(node != NULL);
 
@@ -406,6 +407,7 @@ void tex_dump_exp(node_s* node) {
     return;
 }
 
+
 void tex_dump_ln(node_s* node) {
     assert(node != NULL);
 
@@ -451,17 +453,21 @@ node_s* tex_explain_op(node_s* node, node_s* diff_node) {
 }
 
 
-void tex_dump_plot(bin_tree_s* tree, node_s* node, const char* const png_plot_name, double scale) {
-    assert(tree != NULL);
-    assert(node != NULL);
+error_code_e tex_dump_plot(const char* const png_plot_name, double left_board, double right_board,
+                           node_s* first_node, node_s* second_node, node_s* thread_node) {
+    const char* const first_data_name  = "../THE_DIFFERENTIATOR/logs/gnuplot/plot_first_data.txt";
+    const char* const second_data_name = "../THE_DIFFERENTIATOR/logs/gnuplot/plot_second_data.txt";
+    const char* const thread_data_name = "../THE_DIFFERENTIATOR/logs/gnuplot/plot_thread_data.txt";
 
-    make_plot_data(tree, node, scale);
+    if (first_node  != NULL) SAFE_CALL( make_plot_data(first_data_name, first_node, left_board, right_board),  );
+    if (second_node != NULL) SAFE_CALL( make_plot_data(second_data_name, second_node, left_board, right_board), );
+    if (thread_node != NULL) SAFE_CALL( make_plot_data(thread_data_name, thread_node, left_board, right_board), );
 
     FILE* plot_file = fopen("./logs/gnuplot/plot.gp", "w");
 
     if (plot_file == NULL) {
         LOG_ERROR("cant open plot_file");
-        return;
+        return ERROR_DURING_OPEN;
     }
 
     fprintf(plot_file,
@@ -469,10 +475,25 @@ void tex_dump_plot(bin_tree_s* tree, node_s* node, const char* const png_plot_na
         "set terminal pngcairo size 1200,700\n\n"
         "set output \"%s\"\n\n"
         "set xrange [*:*]\n"
-        "set yrange [*:*]\n\n"
+        "set yrange [*:*]\n\n", png_plot_name);
 
-        "plot \"../THE_DIFFERENTIATOR/logs/gnuplot/plot_data.txt\" with lines title \"График по точкам\"",
-        png_plot_name);
+    if (first_node != NULL) {
+        fprintf(plot_file,
+            "plot \"%s\""
+            " with lines title \"График по точкам\"", first_data_name);
+    }
+
+    if (second_node != NULL) {
+        fprintf(plot_file,
+            "plot \"%s\""
+            " with lines title \"График по точкам\"", second_data_name);
+    }
+
+    if (thread_node != NULL) {
+        fprintf(plot_file,
+            "plot \"%s\""
+            " with lines title \"График по точкам\"", thread_data_name);
+    }
 
 
     if (fclose(plot_file)) {
@@ -485,37 +506,39 @@ void tex_dump_plot(bin_tree_s* tree, node_s* node, const char* const png_plot_na
                   "\\t\\centering\n")
     tex_dump_text(100, "\\includegraphics[width=0.7\\linewidth]{%s}\n", png_plot_name);
     TEX_DUMP_TEXT("\\end{figure}\n")
-    return;
+    return SUCCESS;
 }
 
-void make_plot_data(bin_tree_s* tree, node_s* node, double scale) {
-    assert(tree != NULL);
+
+error_code_e make_plot_data(const char* const data_name, node_s* node, double left_boarder, double right_boarder) {
     assert(node != NULL);
-    assert(scale > 0);
 
-    const size_t count_cords  = 10000;
-    const double left_boarder = (double)count_cords / -2;
+    if (left_boarder > right_boarder) {
+        return INCORRECT_PARAM;
+    }
 
-    FILE* plot_data_file = fopen("./logs/gnuplot/plot_data.txt", "w");
+    const size_t count_cords = 10000;
+
+    FILE* plot_data_file = fopen(data_name, "w");
 
     if (plot_data_file == NULL) {
         LOG_ERROR("cant open plot_data_file");
-        return;
+        return ERROR_DURING_OPEN;
     }
 
     for (size_t cord_num = 0; cord_num < count_cords; cord_num++) {
-        double coord_x = (left_boarder + cord_num) / scale;
+        double coord_x = left_boarder + (right_boarder - left_boarder) * cord_num / count_cords;
         GLOBAL_VAR_X = coord_x;
 
-        double coord_y = node_solve(tree, node);
+        double coord_y = node_solve(node);
 
         fprintf(plot_data_file, "%lg %lg\n", coord_x, coord_y);
     }
 
     if (fclose(plot_data_file)) {
-        LOG_ERROR("cnat close plot_data_file");
+        LOG_ERROR("cant close plot_data_file");
     }
 
-    return;
+    return SUCCESS;
 }
 

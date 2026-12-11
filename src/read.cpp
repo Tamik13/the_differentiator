@@ -37,11 +37,11 @@ node_s* get_sum(const char* const string, size_t* const ind) {
 
         if (string[*ind] == '+') {
             next_symbol(string, ind);
-            val = op_plus(val, get_mul(string, ind));
+            val = op_pl(val, get_mul(string, ind));
 
         } else {
             next_symbol(string, ind);
-            val = op_minus(val, get_mul(string, ind));
+            val = op_min(val, get_mul(string, ind));
         }
     }
 
@@ -175,7 +175,9 @@ ssize_t read_to_buffer(const char* const file_name, char** buffer) {
 
     size_t  size = 0;
     ssize_t count_read = -1;
-    SAFE_CALL( stat_get_size(file_name, &size), )
+    if (stat_get_size(file_name, &size) != SUCCESS) {
+        return -1;
+    }
 
     *buffer = (char*)calloc(size, sizeof(char));
     if (buffer == NULL) {
@@ -204,7 +206,6 @@ ssize_t read_to_buffer(const char* const file_name, char** buffer) {
 
     if (close(file) == -1) {
         LOG_ERROR("error during close data_base");
-        return ERROR_DURING_CLOSE;
     }
 
     return count_read;

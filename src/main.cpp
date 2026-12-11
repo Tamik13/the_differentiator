@@ -12,13 +12,6 @@ error_code_e op_tree_destroy    (bin_tree_s* bin_tree, char** buffer);
 error_code_e diff_n_times();
 error_code_e diff_in_dot_solve();
 
-struct coord {
-    double x;
-    double y;
-};
-
-error_code_e gnu_plot_print(node_s* node, double scale);
-
 error_code_e open_menu();
 
 ssize_t read_answer();
@@ -64,8 +57,8 @@ error_code_e open_menu() {
     }
 }
 
-ssize_t read_answer() {
 
+ssize_t read_answer() {
     printf( "0)Выйти\n"
             "1)Найти производную n порядка\n"
             "2)Найти производную в точке\n");
@@ -86,7 +79,6 @@ ssize_t read_answer() {
 
 
 double read_dot() {
-
     printf("Введите точку, в которой хотите найти производную\n");
 
     double answer = NAN;
@@ -107,12 +99,12 @@ double read_dot() {
 size_t read_size_t() {
     size_t answer = 0;
 
-    int cnt_read = scanf("%zd", &answer);
+    int cnt_read = scanf("%zu", &answer);
     clean_buffer();
 
     while (cnt_read < 1) {
         printf("Введите число\n");
-        cnt_read = scanf("%zd", &answer);
+        cnt_read = scanf("%zu", &answer);
         clean_buffer();
     }
 
@@ -121,7 +113,6 @@ size_t read_size_t() {
 
 
 error_code_e diff_n_times() {
-
     char*      buffer = NULL;
     bin_tree_s op_tree = {};
 
@@ -132,13 +123,20 @@ error_code_e diff_n_times() {
     SAFE_CALL( open_tex(), )
     SAFE_CALL( op_tree_init(&op_tree, &buffer), )
 
-    TEX_DUMP_TEXT("Изначальная формула:\n");
+    TEX_DUMP_TEXT("\\section{Изначальная формула}\n");
     tex_dump_new_formula(op_tree.root);
 
     SAFE_CALL( branch_simplify(&op_tree, op_tree.root), op_tree_destroy(&op_tree, &buffer))
 
-    TEX_DUMP_TEXT("Упрощенная формула:\n");
+    TEX_DUMP_TEXT("\\section{Упрощенная формула}\n");
     tex_dump_new_formula(op_tree.root);
+
+    TEX_DUMP_TEXT("\\section{Графики}")
+    tex_dump_plot("./logs/gnuplot/x1graph.png", -99, 101, op_tree.root, NULL, NULL);
+    tex_dump_plot("./logs/gnuplot/x10graph.png", -9, 11,  op_tree.root, NULL, NULL);
+    tex_dump_plot("./logs/gnuplot/x100graph.png", 0, 2,   op_tree.root, NULL, NULL);
+
+    TEX_DUMP_TEXT("\\section{Дифференцирование}");
 
     for (size_t ind = 0; ind < exp; ind++) {
         bin_tree_s diff_tree = {};
@@ -149,10 +147,6 @@ error_code_e diff_n_times() {
 
         tex_very_smart_words();
         tex_dump_new_formula(diff_tree.root);
-
-        tex_dump_plot(&op_tree, op_tree.root, "x1graph.png", 100);
-        tex_dump_plot(&op_tree, op_tree.root, "x10graph.png", 1000);
-        tex_dump_plot(&op_tree, op_tree.root, "x100graph.png", 10000);
 
         bin_tree_destroy( &op_tree);
         op_tree = diff_tree;
@@ -167,7 +161,6 @@ error_code_e diff_n_times() {
 
 
 error_code_e diff_in_dot_solve() {
-
     char*      buffer = NULL;
     bin_tree_s op_tree = {};
 
@@ -178,31 +171,13 @@ error_code_e diff_in_dot_solve() {
 
     GLOBAL_VAR_X = read_dot();
 
-    printf("Ответ: %lg\n", node_solve(&diff_tree, diff_tree.root));
+    printf("Ответ: %lg\n", node_solve(diff_tree.root));
     op_tree_destroy(&op_tree, &buffer);
     bin_tree_destroy(&diff_tree);
 
     return SUCCESS;
 }
 
-
-error_code_e gnu_plot_print(bin_tree_s* bin_tree, node_s* node, double scale) {
-    assert(node != NULL);
-
-    const size_t count_cords  = 100;
-    const double left_boarder = (double)count_cords / -2;
-
-    coord cords[count_cords] = {};
-
-    for (size_t cord_num = 0; cord_num < count_cords; cord_num++) {
-        double coord_x = (left_boarder + cord_num) / scale;
-        GLOBAL_VAR_X = coord_x;
-        double coord_y = node_solve(bin_tree, node);
-        cords[cord_num] = {coord_x, coord_y};
-    }
-
-    return SUCCESS;
-}
 
 
 void clean_buffer() {

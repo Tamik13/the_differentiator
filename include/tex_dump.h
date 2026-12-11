@@ -27,8 +27,8 @@ void tex_dump_ln   (node_s* node);
 
 node_s* tex_explain_op(node_s* node, node_s* diff_node);
 
-void tex_dump_plot(bin_tree_s* tree, node_s* node, const char* const png_plot_name, double scale);
-void make_plot_data(bin_tree_s* tree, node_s* node, double scale);
-
+error_code_e tex_dump_plot(const char* const png_plot_name, double left_board, double right_board,
+                           node_s* first_node, node_s* second_node, node_s* thread_node);
+error_code_e make_plot_data(const char* const data_name, node_s* node, double left_board, double right_board);
 
 #endif

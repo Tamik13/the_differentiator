@@ -9,7 +9,7 @@ error_code_e string_to_node_elem(const char* string, node_s* node);
 ssize_t      read_to_buffer     (const char* const file, char**  buffer);
 error_code_e op_tree_destroy    (bin_tree_s* bin_tree, char** buffer);
 
-error_code_e diff_n_times();
+error_code_e gen_diff_report();
 error_code_e diff_in_dot_solve();
 
 error_code_e open_menu();
@@ -40,7 +40,7 @@ error_code_e open_menu() {
                 return SUCCESS;
 
             case 1:
-                diff_n_times();
+                gen_diff_report();
                 break;
 
             case 2:
@@ -112,48 +112,42 @@ size_t read_size_t() {
 }
 
 
-error_code_e diff_n_times() {
-    char*      buffer = NULL;
+error_code_e gen_diff_report() {
+    char*      op_tree_buffer = NULL;
     bin_tree_s op_tree = {};
 
     printf("До какой степени дифференцировать?\n");
 
-    size_t exp = read_size_t();
+    size_t order = read_size_t();
 
     SAFE_CALL( open_tex(), )
-    SAFE_CALL( op_tree_init(&op_tree, &buffer), )
+    SAFE_CALL( op_tree_init(&op_tree, &op_tree_buffer), )
 
     TEX_DUMP_TEXT("\\section{Изначальная формула}\n");
     tex_dump_new_formula(op_tree.root);
 
-    SAFE_CALL( branch_simplify(&op_tree, op_tree.root), op_tree_destroy(&op_tree, &buffer))
+    SAFE_CALL( branch_simplify(&op_tree, op_tree.root), op_tree_destroy(&op_tree, &op_tree_buffer))
 
     TEX_DUMP_TEXT("\\section{Упрощенная формула}\n");
     tex_dump_new_formula(op_tree.root);
 
+    TEX_DUMP_TEXT("\\section{Тэйлор}")
+
+    node_s* taylor_root = taylor_solve(op_tree.root, order);
+
+    tex_dump_new_formula(taylor_root);
+
     TEX_DUMP_TEXT("\\section{Графики}")
-    tex_dump_plot("./logs/gnuplot/x1graph.png", -99, 101, op_tree.root, NULL, NULL);
-    tex_dump_plot("./logs/gnuplot/x10graph.png", -9, 11,  op_tree.root, NULL, NULL);
-    tex_dump_plot("./logs/gnuplot/x100graph.png", 0, 2,   op_tree.root, NULL, NULL);
 
-    TEX_DUMP_TEXT("\\section{Дифференцирование}");
+    tex_dump_plot("./logs/gnuplot/x1graph.png", -100, 100, op_tree.root, taylor_root, NULL);
+    tex_dump_plot("./logs/gnuplot/x10graph.png", -10, 10,  op_tree.root, taylor_root, NULL);
+    tex_dump_plot("./logs/gnuplot/x100graph.png", -1, 1,   op_tree.root, taylor_root, NULL);
 
-    for (size_t ind = 0; ind < exp; ind++) {
-        bin_tree_s diff_tree = {};
-        SAFE_CALL( create_diff_tree(&diff_tree, op_tree.root), op_tree_destroy(&op_tree, &buffer));
+    // TEX_DUMP_TEXT("\\section{Дифференцирование}");
 
-        bin_tree_dmp(&op_tree);
-        SAFE_CALL( branch_simplify(&diff_tree, diff_tree.root), op_tree_destroy(&op_tree, &buffer); bin_tree_destroy(&diff_tree))
+    // SAFE_CALL( diff_and_tex_n_times(&op_tree, order, op_tree_buffer), )
 
-        tex_very_smart_words();
-        tex_dump_new_formula(diff_tree.root);
-
-        bin_tree_destroy( &op_tree);
-        op_tree = diff_tree;
-        bin_tree_dmp(&op_tree);
-    }
-
-    op_tree_destroy(&op_tree, &buffer);
+    op_tree_destroy(&op_tree, &op_tree_buffer);
     SAFE_CALL( close_tex(), )
 
     return SUCCESS;
@@ -167,9 +161,9 @@ error_code_e diff_in_dot_solve() {
     SAFE_CALL( op_tree_init(&op_tree, &buffer), )
 
     bin_tree_s diff_tree = {};
-    SAFE_CALL(create_diff_tree(&diff_tree, op_tree.root), op_tree_destroy(&op_tree, &buffer));
+    SAFE_CALL(create_diff_tree(&diff_tree, op_tree.root, false), op_tree_destroy(&op_tree, &buffer));
 
-    GLOBAL_VAR_X = read_dot();
+    GLOBAL_VAR_X = read_dot(); $ANCHOR;
 
     printf("Ответ: %lg\n", node_solve(diff_tree.root));
     op_tree_destroy(&op_tree, &buffer);

@@ -7,6 +7,8 @@
 
 double GLOBAL_VAR_X = 0;
 
+double factorial(unsigned long value);
+
 const op_info op_info_arr[] = \
        {{op_mul,    diff_mul,   tex_dump_mul},
         {op_pl,     diff_pl,    tex_dump_plus},
@@ -49,12 +51,12 @@ error_code_e op_tree_destroy(bin_tree_s* bin_tree, char** buffer) {
 }
 
 
-error_code_e create_diff_tree(bin_tree_s* bin_tree, node_s* node) {
+error_code_e create_diff_tree(bin_tree_s* bin_tree, node_s* node, bool write_tex) {
     assert(node     != NULL);
     assert(bin_tree != NULL);
 
     SAFE_CALL( bin_tree_assign(bin_tree), )
-    bin_tree->root = diff(node);
+    bin_tree->root = diff(node, write_tex);
 
     if (bin_tree->root == NULL) {
         bin_tree_destroy(bin_tree);
@@ -169,6 +171,19 @@ error_code_e branch_simplify(bin_tree_s* bin_tree, node_s* node) {
 }
 
 
+error_code_e branch_destroy (bin_tree_s* bin_tree, node_s* node) {
+    assert(node     != NULL);
+    assert(bin_tree != NULL);
+
+    if (node->left  != NULL) branch_destroy(bin_tree, node->left);
+    if (node->right != NULL) branch_destroy(bin_tree, node->right);
+
+    bin_tree_del_node(bin_tree, &node);
+
+    return SUCCESS;
+}
+
+
 double node_solve(node_s* node) {
     assert(node        != NULL);
 
@@ -190,8 +205,13 @@ double node_solve(node_s* node) {
             case OP_MUL:
                 return node_solve(node->left) * node_solve(node->right);
 
-            case OP_DIV:
-                return node_solve(node->left) / node_solve(node->right);
+            case OP_DIV: {
+                double rhs = node_solve(node->right);
+
+                if (rhs == 0) return NAN;
+
+                return node_solve(node->left) / rhs;
+            }
 
             case OP_SIN:
                 return sin(node_solve(node->left));
@@ -350,6 +370,7 @@ error_code_e exp_simplify(bin_tree_s* bin_tree, node_s* node) {
     return SUCCESS;
 }
 
+
 bool is_const(node_s* node) {
     assert(node != NULL);
     return node->type == TYPE_CONST;
@@ -405,72 +426,73 @@ void change_to_right_son(bin_tree_s* bin_tree, node_s* node) {
 }
 
 
+node_s* const_node(double value) {
+    return new_node(TYPE_CONST, {.konst = value}, NULL, NULL);
+}
+
+
 node_s* zero_node() {
-    return new_node(TYPE_CONST, {.konst = 0}, NULL, NULL);
+    return const_node(0);
 }
 
 
 node_s* one_node() {
-    return new_node(TYPE_CONST, {.konst = 1}, NULL, NULL);
+    return const_node(1);
 }
 
 
 node_s* m_one_node() {
-    return new_node(TYPE_CONST, {.konst = -1}, NULL, NULL);
+    return const_node(-1);
+}
+
+node_s* var_x_node()  {
+    return new_node(TYPE_VAR, {.var = "x"}, NULL, NULL);
 }
 
 
 node_s* op_pl(node_s* first_node, node_s* second_node) {
-    assert(first_node != NULL); assert(second_node != NULL);
     return new_node(TYPE_OP, {.op = OP_PLUS}, first_node, second_node);
 }
 
 
 node_s* op_min(node_s* first_node, node_s* second_node) {
-    assert(first_node != NULL); assert(second_node != NULL);
     return new_node(TYPE_OP, {.op = OP_MINUS}, first_node, second_node);
 }
 
 
 node_s* op_mul(node_s* first_node, node_s* second_node) {
-    assert(first_node != NULL); assert(second_node != NULL);
     return new_node(TYPE_OP, {.op = OP_MUL}, first_node, second_node);
 }
 
 
 node_s* op_div(node_s* first_node, node_s* second_node) {
-    assert(first_node != NULL); assert(second_node != NULL);
     return new_node(TYPE_OP, {.op = OP_DIV}, branch_cpy(first_node), branch_cpy(second_node));
 }
 
 
 node_s* op_sin(node_s* first_node, node_s* second_node) {
-    assert(first_node != NULL);
     second_node = NULL;
     return new_node(TYPE_OP, {.op = OP_SIN}, first_node, second_node);
 }
 
 
 node_s* op_cos(node_s* first_node, node_s* second_node) {
-    assert(first_node != NULL);
     second_node = NULL;
     return new_node(TYPE_OP, {.op = OP_COS}, first_node, second_node);
 }
 
 
 node_s* op_exp(node_s* first_node, node_s* second_node) {
-    assert(first_node  != NULL); assert(second_node != NULL);
     return new_node(TYPE_OP, {.op = OP_EXP}, first_node, second_node);
 }
 
 
 node_s* op_ln(node_s* first_node, node_s* second_node) {
-    assert(first_node  != NULL);
     return new_node(TYPE_OP, {.op = OP_LN}, first_node, second_node);
 }
 
 
-node_s* diff(node_s* node) {
+node_s* diff(node_s* node, bool write_tex) {
     assert(node != NULL);
 
     switch (node->type) {
@@ -482,7 +504,7 @@ node_s* diff(node_s* node) {
             return one_node();
 
         case TYPE_OP:
-            return op_info_arr[node->data.op].diff_op(node);
+            return op_info_arr[node->data.op].diff_op(node, write_tex);
 
         case NAT:
         default:
@@ -495,88 +517,175 @@ node_s* diff(node_s* node) {
 }
 
 
-node_s* diff_pl(node_s* node) {
+error_code_e diff_n_times(bin_tree_s* op_tree, size_t order, char* buffer, bool write_tex) {
+
+    for (size_t ind = 0; ind < order; ind++) {
+        bin_tree_s diff_tree = {};
+        SAFE_CALL( create_diff_tree(&diff_tree, op_tree->root, write_tex), op_tree_destroy(op_tree, &buffer));
+
+        SAFE_CALL( branch_simplify(&diff_tree, diff_tree.root), op_tree_destroy(op_tree, &buffer); bin_tree_destroy(&diff_tree))
+
+        if (!write_tex) {
+            tex_very_smart_words();
+            tex_dump_new_formula(diff_tree.root);
+        }
+
+        bin_tree_destroy( op_tree);
+        *op_tree = diff_tree;
+        bin_tree_dmp(op_tree);
+    }
+
+    return SUCCESS;
+}
+
+
+node_s* taylor_solve(node_s* node, size_t order) {
+    assert(node != NULL);
+
+    node_s* taylor_root = op_pl(const_node(node_solve(node)), zero_node());
+
+    if (isnan(taylor_root->left->data.konst)) {
+        LOG_ERROR("cant solve node");
+    }
+
+    node_s** tmp_node  = &taylor_root;
+
+    bin_tree_s diff_tree = {};
+    create_diff_tree(&diff_tree, node, false);
+
+    for (size_t ind = 1; ind < order; ind++) {
+        tmp_node = &(*tmp_node)->right;
+        del_node(tmp_node);
+        (*tmp_node) = op_pl(
+                            op_div(
+                                    op_mul(
+                                          const_node(node_solve(diff_tree.root)),
+                                          op_exp(
+                                                 var_x_node(),
+                                                 const_node(ind))),
+                                    const_node(factorial(ind))),
+                            zero_node());
+
+        bin_tree_s new_diff_tree = {};
+        create_diff_tree(&new_diff_tree, diff_tree.root, false);
+        branch_simplify(&new_diff_tree, new_diff_tree.root);
+
+        bin_tree_destroy(&diff_tree);
+        diff_tree = new_diff_tree;
+    }
+
+    bin_tree_destroy(&diff_tree);
+    return taylor_root;
+}
+
+
+node_s* diff_pl(node_s* node, bool write_tex) {
     assert(node        != NULL);
     assert(node->left  != NULL);
     assert(node->right != NULL);
 
-    node_s* diff_node = op_pl(diff(node->left), diff(node->right));
+    node_s* diff_node = op_pl(diff(node->left, write_tex), diff(node->right, write_tex));
+
+    if (!write_tex) {
+        return diff_node;
+    }
 
     tex_very_smart_words();
     return tex_explain_op(node, diff_node);
 }
 
 
-node_s* diff_min(node_s* node) {
+node_s* diff_min(node_s* node, bool write_tex) {
     assert(node        != NULL);
     assert(node->left  != NULL);
     assert(node->right != NULL);
 
-    node_s* diff_node = op_min(diff(node->left), diff(node->right));
+    node_s* diff_node = op_min(diff(node->left, write_tex), diff(node->right, write_tex));
+
+    if (!write_tex) {
+        return diff_node;
+    }
 
     tex_very_smart_words();
     return tex_explain_op(node, diff_node);
 }
 
 
-node_s* diff_mul(node_s* node) {
+node_s* diff_mul(node_s* node, bool write_tex) {
     assert(node        != NULL);
     assert(node->left  != NULL);
     assert(node->right != NULL);
 
-    node_s* diff_left  = diff(node->left);
-    node_s* diff_right = diff(node->right);
+    node_s* diff_left  = diff(node->left, write_tex);
+    node_s* diff_right = diff(node->right, write_tex);
     node_s* copy_left  = branch_cpy(node->left);
     node_s* copy_right = branch_cpy(node->right);
 
     node_s* diff_node = op_pl(op_mul(diff_left, copy_right), op_mul(diff_right, copy_left)); // TODO branch simplify
 
+    if (!write_tex) {
+        return diff_node;
+    }
+
     tex_very_smart_words();
     return tex_explain_op(node, diff_node);
 }
 
 
-node_s* diff_div(node_s* node) {
+node_s* diff_div(node_s* node, bool write_tex) {
     assert(node        != NULL);
     assert(node->left  != NULL);
     assert(node->right != NULL);
 
-    node_s* diff_left  = diff(node->left);
-    node_s* diff_right = diff(node->right);
+    node_s* diff_left  = diff(node->left, write_tex);
+    node_s* diff_right = diff(node->right, write_tex);
     node_s* copy_left  = branch_cpy(node->left);
     node_s* copy_right = branch_cpy(node->right);
 
     node_s* diff_node = op_div(op_min(op_mul(diff_left, copy_right), op_mul(copy_left, diff_right)),
-                                        op_mul(copy_right, copy_right));
+                                op_mul(copy_right, copy_right));
+
+    if (!write_tex) {
+        return diff_node;
+    }
 
     tex_very_smart_words();
     return tex_explain_op(node, diff_node);
 }
 
 
-node_s* diff_sin(node_s* node) {
+node_s* diff_sin(node_s* node, bool write_tex) {
     assert(node != NULL);
     assert(node->left  != NULL);
 
-    node_s* diff_node = op_mul(op_cos(branch_cpy(node->left), NULL), diff(node->left));
+    node_s* diff_node = op_mul(op_cos(branch_cpy(node->left), NULL), diff(node->left, write_tex));
+
+    if (!write_tex) {
+        return diff_node;
+    }
 
     tex_very_smart_words();
     return tex_explain_op(node, diff_node);
 }
 
 
-node_s* diff_cos(node_s* node) {
+node_s* diff_cos(node_s* node, bool write_tex) {
     assert(node != NULL);
     assert(node->left  != NULL);
 
-    node_s* diff_node = op_mul(diff(node->left), op_mul(m_one_node(), op_sin(branch_cpy(node->left), NULL)));
+    node_s* diff_node = op_mul(diff(node->left, write_tex),
+                              op_mul(m_one_node(), op_sin(branch_cpy(node->left), NULL)));
+
+    if (!write_tex) {
+        return diff_node;
+    }
 
     tex_very_smart_words();
     return tex_explain_op(node, diff_node);
 }
 
 
-node_s* diff_exp(node_s* node) {
+node_s* diff_exp(node_s* node, bool write_tex) {
     assert(node        != NULL);
     assert(node->left  != NULL);
     assert(node->right != NULL);
@@ -593,18 +702,18 @@ node_s* diff_exp(node_s* node) {
     } else if (!is_left_const && is_right_const) {
 
         diff_node = op_mul(op_mul(branch_cpy(node->right), op_exp(branch_cpy(node->left),
-                        op_min(branch_cpy(node->right), one_node()))), diff(node->left));
+                        op_min(branch_cpy(node->right), one_node()))), diff(node->left, write_tex));
 
     } else if (is_left_const && !is_right_const) {
 
-        diff_node = op_mul(op_mul(branch_cpy(node), op_ln(node->left, NULL)), diff(node->right));
+        diff_node = op_mul(op_mul(branch_cpy(node), op_ln(node->left, NULL)), diff(node->right, write_tex));
 
     } else { // TODO разбить на строчки
 
         diff_node = op_mul(branch_cpy(node), op_pl(
                 op_mul(
-                    diff(node->right), op_ln(branch_cpy(node->left), NULL)),
-                    op_mul(diff(node->left), op_div(
+                    diff(node->right, write_tex), op_ln(branch_cpy(node->left), NULL)),
+                    op_mul(diff(node->left, write_tex), op_div(
                         branch_cpy(branch_cpy(node->right)),
                         branch_cpy(node->left))
                         )
@@ -612,16 +721,24 @@ node_s* diff_exp(node_s* node) {
         // (f^g)' = f^g(g'*lnf + f'*g/f)
     }
 
+    if (!write_tex) {
+        return diff_node;
+    }
+
     tex_very_smart_words();
     return tex_explain_op(node, diff_node);
 }
 
 
-node_s* diff_ln(node_s* node) {
+node_s* diff_ln(node_s* node, bool write_tex) {
     assert(node       != NULL);
     assert(node->left != NULL);
 
-    node_s* diff_node = op_mul(op_div(one_node(), branch_cpy(node->left)), diff(node->left));
+    node_s* diff_node = op_mul(op_div(one_node(), branch_cpy(node->left)), diff(node->left, write_tex));
+
+    if (!write_tex) {
+        return diff_node;
+    }
 
     tex_very_smart_words();
     return tex_explain_op(node, diff_node);
@@ -662,6 +779,17 @@ ssize_t count_nodes(node_s* node) {
     }
 
     return count_nodes(node->left) + count_nodes(node->right) + 1;
+}
+
+
+double factorial(unsigned long value) {
+    double ans = 1;
+
+    for (unsigned long long x = 1; x <= value; x++) {
+        ans *= x;
+    }
+
+    return ans;
 }
 
 

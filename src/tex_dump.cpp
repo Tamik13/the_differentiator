@@ -459,7 +459,7 @@ error_code_e tex_dump_plot(const char* const png_plot_name, double left_board, d
     const char* const second_data_name = "../THE_DIFFERENTIATOR/logs/gnuplot/plot_second_data.txt";
     const char* const thread_data_name = "../THE_DIFFERENTIATOR/logs/gnuplot/plot_thread_data.txt";
 
-    if (first_node  != NULL) SAFE_CALL( make_plot_data(first_data_name, first_node, left_board, right_board),  );
+    if (first_node  != NULL) SAFE_CALL( make_plot_data(first_data_name,  first_node, left_board, right_board),  );
     if (second_node != NULL) SAFE_CALL( make_plot_data(second_data_name, second_node, left_board, right_board), );
     if (thread_node != NULL) SAFE_CALL( make_plot_data(thread_data_name, thread_node, left_board, right_board), );
 
@@ -475,24 +475,24 @@ error_code_e tex_dump_plot(const char* const png_plot_name, double left_board, d
         "set terminal pngcairo size 1200,700\n\n"
         "set output \"%s\"\n\n"
         "set xrange [*:*]\n"
-        "set yrange [*:*]\n\n", png_plot_name);
+        "set yrange [-10:10]\n\n", png_plot_name);
 
     if (first_node != NULL) {
         fprintf(plot_file,
             "plot \"%s\""
-            " with lines title \"График по точкам\"", first_data_name);
+            " with lines title \"Первый график по точкам\"", first_data_name);
     }
 
     if (second_node != NULL) {
         fprintf(plot_file,
-            "plot \"%s\""
-            " with lines title \"График по точкам\"", second_data_name);
+            ", \\ \n\"%s\""
+            " with lines title \"Второй график по точкам\"", second_data_name);
     }
 
     if (thread_node != NULL) {
         fprintf(plot_file,
-            "plot \"%s\""
-            " with lines title \"График по точкам\"", thread_data_name);
+            ", \\ \n\"%s\""
+            " with lines title \"Третий график по точкам\"", thread_data_name);
     }
 
 
@@ -538,6 +538,7 @@ error_code_e make_plot_data(const char* const data_name, node_s* node, double le
     if (fclose(plot_data_file)) {
         LOG_ERROR("cant close plot_data_file");
     }
+    GLOBAL_VAR_X = 0;
 
     return SUCCESS;
 }

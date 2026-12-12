@@ -118,6 +118,17 @@ error_code_e bin_tree_del_node(bin_tree_s* const bin_tree, node_s** const node) 
 }
 
 
+error_code_e del_node(node_s** const node) {
+    assert(node != NULL);
+
+    free(*node);
+    *node = NULL;
+
+    LOG_OK("bin_tree_del successfully");
+    return SUCCESS;
+}
+
+
 error_code_e bin_tree_verify(bin_tree_s* const bin_tree) {
     assert(bin_tree != NULL);
 

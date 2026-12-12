@@ -8,7 +8,7 @@ node_s* get_op_tree   (const char* const string, size_t* const ind);
 ssize_t read_to_buffer(const char* const file_name, char** buffer);
 
 typedef node_s*(new_op_node_t)(node_s* first_node, node_s* second_node);
-typedef node_s*(diff_op_t)    (node_s* node);
+typedef node_s*(diff_op_t)    (node_s* node, bool write_tex);
 typedef void   (tex_dump_op_t)(node_s* node);
 
 struct op_info {
@@ -27,9 +27,14 @@ void         init_node   (node_s*     node,     elem_type_e type,  data_elem_u  
 
 node_s* branch_cpy(node_s* node);
 
-error_code_e create_diff_tree(bin_tree_s* bin_tree, node_s* node);
-node_s*      diff            (node_s*     node);
-error_code_e branch_simplify (bin_tree_s* bin_tree, node_s* node);
+error_code_e create_diff_tree(bin_tree_s* bin_tree, node_s* node, bool write_tex);
+node_s*      diff            (node_s* node, bool write_tex);
+
+error_code_e diff_n_times(bin_tree_s* op_tree, size_t order, char* buffer, bool write_tex);
+node_s*      taylor_solve(node_s* node, size_t order);
+
+error_code_e branch_simplify(bin_tree_s* bin_tree, node_s* node);
+error_code_e branch_destroy (bin_tree_s* bin_tree, node_s* node);
 
 double node_solve(node_s* node);
 double solve_exp (double num, double exp);
@@ -54,18 +59,21 @@ node_s* op_cos(node_s* first_node, node_s* second_node);
 node_s* op_exp(node_s* first_node, node_s* second_node);
 node_s* op_ln (node_s* first_node, node_s* second_node);
 
+node_s* const_node();
 node_s* zero_node ();
 node_s* one_node  ();
 node_s* m_one_node();
 
-node_s* diff_pl (node_s* node);
-node_s* diff_min(node_s* node);
-node_s* diff_mul(node_s* node);
-node_s* diff_div(node_s* node);
-node_s* diff_sin(node_s* node);
-node_s* diff_cos(node_s* node);
-node_s* diff_exp(node_s* node);
-node_s* diff_ln (node_s* node);
+node_s* var_x_node();
+
+node_s* diff_pl (node_s* node, bool write_tex);
+node_s* diff_min(node_s* node, bool write_tex);
+node_s* diff_mul(node_s* node, bool write_tex);
+node_s* diff_div(node_s* node, bool write_tex);
+node_s* diff_sin(node_s* node, bool write_tex);
+node_s* diff_cos(node_s* node, bool write_tex);
+node_s* diff_exp(node_s* node, bool write_tex);
+node_s* diff_ln (node_s* node, bool write_tex);
 
 bool is_rson_one (node_s* node);
 bool is_lson_one (node_s* node);
